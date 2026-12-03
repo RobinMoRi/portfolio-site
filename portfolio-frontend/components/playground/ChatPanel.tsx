@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { track } from "@/lib/analytics";
 import {
@@ -98,31 +98,33 @@ export default function ChatPanel({ draft }: { draft: string }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <p className="border-b border-line px-5 py-3 text-sm text-muted">
         It goes straight to Robin on Discord, and replies show up here.
       </p>
 
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        {threadId ? (
-          <Conversation
-            messages={messages}
-            loginId={loginId}
-            loading={loading}
-            onSend={(message) =>
-              run(async () => {
-                await sendMessage(threadId, message);
-                track("chat_message_sent", {});
-                await refresh(threadId);
-              })
-            }
-            onLeave={leave}
-          />
-        ) : (
+      {threadId ? (
+        <Conversation
+          messages={messages}
+          loginId={loginId}
+          loading={loading}
+          error={error}
+          onSend={(message) =>
+            run(async () => {
+              await sendMessage(threadId, message);
+              track("chat_message_sent", {});
+              await refresh(threadId);
+            })
+          }
+          onLeave={leave}
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <Start
             key={draft}
             draft={draft}
             loading={loading}
+            error={error}
             onStart={(values) =>
               run(async () => {
                 const thread = await startThread({ ...values, phone: "", meta: JSON.stringify(visitMeta()) });
@@ -138,13 +140,8 @@ export default function ChatPanel({ draft }: { draft: string }) {
               })
             }
           />
-        )}
-        {error && (
-          <p role="alert" className="mt-4 text-sm text-red-400">
-            {error}
-          </p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -154,11 +151,12 @@ export default function ChatPanel({ draft }: { draft: string }) {
 type StartProps = {
   draft: string;
   loading: boolean;
+  error: string;
   onStart: (values: { name: string; email: string; message: string }) => void;
   onLogin: (loginId: string) => void;
 };
 
-function Start({ draft, loading, onStart, onLogin }: StartProps) {
+function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
   const [mode, setMode] = useState<"new" | "login">("new");
 
   return (
@@ -202,6 +200,7 @@ function Start({ draft, loading, onStart, onLogin }: StartProps) {
               className={`${inputClass} resize-none`}
             />
           </Field>
+          <ErrorMessage error={error} />
           <SubmitButton loading={loading}>Send</SubmitButton>
         </form>
       ) : (
@@ -215,6 +214,7 @@ function Start({ draft, loading, onStart, onLogin }: StartProps) {
           <Field label="Login ID" hint="You got it when you started your conversation.">
             <input name="loginId" required minLength={2} autoComplete="off" className={inputClass} />
           </Field>
+          <ErrorMessage error={error} />
           <SubmitButton loading={loading}>Continue conversation</SubmitButton>
         </form>
       )}
@@ -228,80 +228,92 @@ type ConversationProps = {
   messages: DiscordMessage[];
   loginId: string;
   loading: boolean;
+  error: string;
   onSend: (message: string) => void;
   onLeave: () => void;
 };
 
-function Conversation({ messages, loginId, loading, onSend, onLeave }: ConversationProps) {
+function Conversation({ messages, loginId, loading, error, onSend, onLeave }: ConversationProps) {
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [messages.length]);
 
   return (
-    <div className="flex h-full flex-col">
-      {loginId && (
-        <div className="mb-5 rounded-xl bg-card p-3 text-sm">
-          <p className="text-muted">Save your login ID to continue on another device:</p>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <code className="font-mono text-fg">{loginId}</code>
-            <button
-              type="button"
-              className="text-xs text-muted hover:text-accent"
-              onClick={() => {
-                void navigator.clipboard.writeText(loginId).then(() => setCopied(true));
-              }}
-            >
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
-        {messages.map((item) => {
-          const fromVisitor = isFromVisitor(item);
-          return (
-            <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
-              <span
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                  fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
-                }`}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {loginId && (
+          <div className="mb-5 rounded-xl bg-card p-3 text-sm">
+            <p className="text-muted">Save your login ID to continue on another device:</p>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <code className="font-mono text-fg">{loginId}</code>
+              <button
+                type="button"
+                className="text-xs text-muted hover:text-accent"
+                onClick={() => {
+                  void navigator.clipboard.writeText(loginId).then(() => setCopied(true));
+                }}
               >
-                {item.content}
-              </span>
-              <span className="mt-1 font-mono text-[11px] text-faint">
-                {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+        )}
 
-      <form
-        className="mt-6 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!message.trim()) return;
-          onSend(message.trim());
-          setMessage("");
-        }}
-      >
-        <label className="sr-only" htmlFor="chat-message">
-          Message
-        </label>
-        <input
-          id="chat-message"
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          maxLength={MESSAGE_MAX}
-          placeholder="Write a message"
-          className={`${inputClass} flex-1`}
-        />
-        <SubmitButton loading={loading}>Send</SubmitButton>
-      </form>
+        <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
+          {messages.map((item) => {
+            const fromVisitor = isFromVisitor(item);
+            return (
+              <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
+                <span
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                    fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
+                  }`}
+                >
+                  {item.content}
+                </span>
+                <span className="mt-1 font-mono text-[11px] text-faint">
+                  {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
-      <button type="button" onClick={onLeave} className="mt-4 self-start text-xs text-faint hover:text-muted">
-        Leave this conversation
-      </button>
+      <div className="flex flex-col gap-2 border-t border-line px-5 py-3">
+        <ErrorMessage error={error} />
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!message.trim()) return;
+            onSend(message.trim());
+            setMessage("");
+          }}
+        >
+          <label className="sr-only" htmlFor="chat-message">
+            Message
+          </label>
+          <input
+            id="chat-message"
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            maxLength={MESSAGE_MAX}
+            placeholder="Write a message"
+            className={`${inputClass} flex-1`}
+          />
+          <SubmitButton loading={loading}>Send</SubmitButton>
+        </form>
+
+        <button type="button" onClick={onLeave} className="self-start text-xs text-faint hover:text-muted">
+          Leave this conversation
+        </button>
+      </div>
     </div>
   );
 }
@@ -318,6 +330,15 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint && <span className="text-xs text-faint">{hint}</span>}
     </label>
+  );
+}
+
+function ErrorMessage({ error }: { error: string }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="text-sm text-red-400">
+      {error}
+    </p>
   );
 }
 

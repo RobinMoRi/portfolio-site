@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 import { fetchRepos, type Repo } from "@/lib/api/github";
 
-import { BoxedList, BoxedRow, ExternalArrow } from "../Boxed";
+import { languageColor } from "@/lib/languageColors";
+
+import { BoxedList, ExternalArrow } from "../Boxed";
 import Window from "../Window";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; repos: Repo[] };
@@ -69,18 +71,7 @@ export default function ReposApp() {
             (repos.length > 0 ? (
               <BoxedList>
                 {repos.map((repo) => (
-                  <BoxedRow
-                    key={repo.id}
-                    href={repo.html_url}
-                    title={<span className="font-bold">{repo.name}</span>}
-                    subtitle={
-                      <>
-                        {repo.description && <span className="block truncate">{repo.description}</span>}
-                        <span className="block text-faint">{details(repo)}</span>
-                      </>
-                    }
-                    suffix={<ExternalArrow />}
-                  />
+                  <RepoRow key={repo.id} repo={repo} />
                 ))}
               </BoxedList>
             ) : (
@@ -92,10 +83,74 @@ export default function ReposApp() {
   );
 }
 
-/** "TypeScript · ★ 3 · updated 2026", leaving out what's missing. */
+/**
+ * One repository: name, description, a bar split by how much of the code is
+ * in each language, and a colored chip per language.
+ */
+function RepoRow({ repo }: { repo: Repo }) {
+  const languages = languageShares(repo);
+
+  return (
+    <li>
+      <a
+        href={repo.html_url}
+        target="_blank"
+        rel="noreferrer"
+        className="flex items-start gap-3 px-3.5 py-3 transition-colors hover:bg-white/5 active:bg-white/10"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold break-words">{repo.name}</span>
+          {repo.description && (
+            <span className="mt-0.5 line-clamp-2 text-xs break-words text-muted">{repo.description}</span>
+          )}
+
+          {languages.length > 0 && (
+            <>
+              <span className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                {languages.map(({ name, share }) => (
+                  <span key={name} style={{ width: `${share * 100}%`, background: languageColor(name) }} />
+                ))}
+              </span>
+              <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                {languages.map(({ name, share }) => (
+                  <span key={name} className="inline-flex items-center gap-1.5">
+                    <span className="size-2 rounded-full" style={{ background: languageColor(name) }} aria-hidden="true" />
+                    {name}
+                    <span className="text-faint">{formatShare(share)}</span>
+                  </span>
+                ))}
+              </span>
+            </>
+          )}
+
+          <span className="mt-1.5 block text-xs text-faint">{details(repo)}</span>
+        </span>
+        <span className="shrink-0 pt-0.5 text-muted">
+          <ExternalArrow />
+        </span>
+      </a>
+    </li>
+  );
+}
+
+/** Each language's share of the code, biggest first; tiny ones (under 1%) left out. */
+function languageShares(repo: Repo): { name: string; share: number }[] {
+  const entries = Object.entries(repo.languages ?? {});
+  const total = entries.reduce((sum, [, bytes]) => sum + bytes, 0);
+  if (total === 0) return repo.language ? [{ name: repo.language, share: 1 }] : [];
+  return entries
+    .map(([name, bytes]) => ({ name, share: bytes / total }))
+    .filter(({ share }) => share >= 0.01)
+    .sort((a, b) => b.share - a.share);
+}
+
+function formatShare(share: number): string {
+  return share >= 0.995 ? "100%" : `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
+}
+
+/** "★ 3 · updated 2026", leaving out what's missing. */
 function details(repo: Repo): string {
   return [
-    repo.language,
     repo.stargazers_count > 0 ? `★ ${repo.stargazers_count}` : null,
     repo.fork ? "fork" : null,
     `updated ${repo.pushed_at.slice(0, 4)}`,

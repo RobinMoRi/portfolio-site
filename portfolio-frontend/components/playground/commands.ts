@@ -147,7 +147,10 @@ const COMMANDS: Record<string, Command> = {
         repos.slice(0, 8).forEach((repo) => {
           print.link(repo.name, repo.html_url);
           if (repo.description) print.muted(`  ${repo.description}`);
+          const languages = topLanguages(repo.languages ?? {});
+          if (languages) print.muted(`  ${languages}`);
         });
+        print.muted("All of them, with search: `open repos`.");
       } catch {
         print.error("repos: GitHub didn't answer. Try again in a minute.");
       }
@@ -437,6 +440,17 @@ export function complete(input: string, data: TerminalData): string[] {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────
+
+/** "Python 62% · TypeScript 30% · Dockerfile 8%", top three only. */
+function topLanguages(languages: Record<string, number>): string {
+  const total = Object.values(languages).reduce((sum, bytes) => sum + bytes, 0);
+  if (total === 0) return "";
+  return Object.entries(languages)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 3)
+    .map(([name, bytes]) => `${name} ${Math.max(1, Math.round((bytes / total) * 100))}%`)
+    .join(" · ");
+}
 
 function getFolder(name: string, data: TerminalData): TerminalEntry[] | null {
   if (name === "projects") return data.projects;
