@@ -4,8 +4,8 @@
   </defs>
   <g clip-path="url(#tile)">
     <!-- Background -->
-    <rect width="64" height="64" fill="#1793d1"/>
-    <circle cx="52" cy="8" r="24" fill="#ffffff" opacity="0.07"/>
+    <rect width="64" height="64" fill="#1f3260"/>
+    <circle cx="52" cy="8" r="24" fill="#8fb4ff" opacity="0.1"/>
 
     <!-- Zoomed in a little, so the face reads at tab size -->
     <g transform="translate(-4.8 -3.5) scale(1.15)">
@@ -31,7 +31,7 @@
 
       <!-- Light stubble: from the cheeks down to the jaw line, plus the upper lip.
            One group opacity, so where they overlap it doesn't get darker. -->
-      <g fill="#7d5b47" opacity="0.3">
+      <g fill="#7d5b47" opacity="0.18">
         <path d="M21.5 31c2.5 4.5 6.5 6 10.5 6s8-1.5 10.5-6c0 8.5-5 14-10.5 14s-10.5-5.5-10.5-14z"/>
         <path d="M28.5 38c1-1.2 2.3-1.6 3.5-1.4 1.2-.2 2.5.2 3.5 1.4-1.2.4-2.4.5-3.5.4-1.1.1-2.3 0-3.5-.4z"/>
       </g>
