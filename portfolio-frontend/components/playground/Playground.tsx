@@ -196,7 +196,9 @@ export function isTyping(target: EventTarget | null): boolean {
     target.isContentEditable ||
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
+    target.tagName === "SELECT" ||
+    // Programs that read every key themselves, such as vim in the terminal.
+    target.closest("[data-captures-keys]") !== null
   );
 }
 
