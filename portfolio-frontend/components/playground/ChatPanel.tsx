@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { track } from "@/lib/analytics";
+import { reportError, track } from "@/lib/analytics";
 import {
   getLoginId,
   getMessages,
@@ -45,7 +45,8 @@ export default function ChatPanel({ draft }: { draft: string }) {
       const latest = sortByTime(await getMessages(id));
       // The visitor may have left or switched conversations while this was loading.
       if (readThreadId() === id) setMessages(latest);
-    } catch {
+    } catch (error) {
+      reportError(error, "chat_load");
       setError("Couldn't load the conversation. Try again in a moment.");
     }
   }, []);
@@ -84,7 +85,8 @@ export default function ChatPanel({ draft }: { draft: string }) {
     setError("");
     try {
       await action();
-    } catch {
+    } catch (error) {
+      reportError(error, "chat_send");
       setError("Something went wrong. Please try again, or send an email instead.");
     } finally {
       setLoading(false);
