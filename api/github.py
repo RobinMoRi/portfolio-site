@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -14,6 +15,29 @@ GITHUB_API = "https://api.github.com"
 # GitHub call per repository, so it's kept for an hour.
 CACHE_SECONDS = 60 * 60
 _cache: dict = {"at": 0.0, "repos": None}
+# One refresh at a time: a visitor who asks during a refresh waits for it
+# instead of starting another one.
+_refresh_lock = threading.Lock()
+
+# keep_cache_warm refreshes the list this long before the cache runs out, so a
+# visitor never waits on GitHub, not even right after a deploy.
+REFRESH_SECONDS = CACHE_SECONDS - 5 * 60
+RETRY_SECONDS = 60
+
+
+def keep_cache_warm(stop: threading.Event) -> None:
+    """
+    Fills the repository cache at startup, then refreshes it before it
+    expires. Runs in a background thread until `stop` is set.
+    """
+    while not stop.is_set():
+        try:
+            GithubApi().refresh()
+            wait = REFRESH_SECONDS
+        except Exception:
+            log.exception("Couldn't load the repository list from GitHub; retrying in a minute")
+            wait = RETRY_SECONDS
+        stop.wait(wait)
 
 
 class GithubApi:
@@ -40,9 +64,20 @@ class GithubApi:
 
     def get_repos_with_languages(self):
         """The public repositories, each with a `languages` map of bytes per language."""
-        if _cache["repos"] is not None and time.time() - _cache["at"] < CACHE_SECONDS:
+        if _is_fresh():
             return _cache["repos"]
+        with _refresh_lock:
+            # Another request may have refreshed the list while this one waited.
+            if _is_fresh():
+                return _cache["repos"]
+            return self._load()
 
+    def refresh(self):
+        """Loads the list from GitHub now, even if the cache is still fresh."""
+        with _refresh_lock:
+            return self._load()
+
+    def _load(self):
         started = time.perf_counter()
         repos = self.get_repos()
         with ThreadPoolExecutor(max_workers=8) as pool:
@@ -72,3 +107,7 @@ class GithubApi:
         except requests.RequestException as error:
             log.warning("Couldn't load the languages of %s: %s", repo.get("name"), error)
             return {}
+
+
+def _is_fresh() -> bool:
+    return _cache["repos"] is not None and time.time() - _cache["at"] < CACHE_SECONDS

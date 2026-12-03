@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,7 +26,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
-from github import GithubApi
+from github import GithubApi, keep_cache_warm
 from models import InitThreadData, InitThreadResponse, Message, MessageDataResponse
 
 DOCS_USERNAME = os.getenv("DOCS_USERNAME")
@@ -41,7 +42,12 @@ analytics.send_metrics()
 async def lifespan(_: FastAPI):
     redis_connection = redis.from_url(f"redis://{REDIS_HOST}/0", encoding="utf8")
     await FastAPILimiter.init(redis_connection)
+    # Loads the repository list in the background, so the first visitor after
+    # a deploy doesn't wait about two seconds for GitHub.
+    stop_warming = threading.Event()
+    threading.Thread(target=keep_cache_warm, args=(stop_warming,), name="github-cache", daemon=True).start()
     yield
+    stop_warming.set()
     await FastAPILimiter.close()
     analytics.shutdown()
 
