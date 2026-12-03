@@ -50,9 +50,12 @@ body {
   color: #fff;
 }
 
-:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  outline-offset: 2px;
+/* In the base layer, so a utility such as outline-none on the terminal input wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 * {

@@ -1,0 +1,381 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import { track } from "@/lib/analytics";
+import {
+  getLoginId,
+  getMessages,
+  loginToThread,
+  sendMessage,
+  startThread,
+  type DiscordMessage,
+} from "@/lib/api/discord";
+import {
+  EMAIL_PATTERN,
+  isFromVisitor,
+  MESSAGE_MAX,
+  MESSAGE_MIN,
+  NAME_MIN,
+  readThreadId,
+  saveThreadId,
+  sortByTime,
+  subscribeToThread,
+  visitMeta,
+} from "@/lib/chatThread";
+
+import { keepFocusUnlessSelecting } from "./focus";
+
+const CHANNEL = "#robin";
+const POLL_MS = 5000;
+
+/** What the chat should do as soon as it opens. */
+export type ChatStart = { send?: string; login?: string };
+
+type IrcChatProps = {
+  start: ChatStart;
+  email: string;
+  /** Leaves the chat and goes back to the shell. */
+  onQuit: () => void;
+};
+
+// A line that only exists on this screen: joins, errors, the login ID.
+type SystemLine = { id: number; time: string; text: string; tone?: "error" | "accent"; copy?: string };
+
+// Messages the visitor sent that the API hasn't returned yet.
+type PendingLine = { id: number; time: string; text: string };
+
+// Signing up asks for a name and an email, one at a time, before the first message goes out.
+type Signup = { step: "name" | "email"; message: string; name?: string };
+
+/**
+ * `msg`: an IRC-style chat with Robin inside the terminal. Messages go to a
+ * Discord thread; Robin's replies there appear here. Lines starting with "/"
+ * are commands, everything else is a message.
+ */
+export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
+  const threadId = useSyncExternalStore(subscribeToThread, readThreadId, () => "");
+  const [messages, setMessages] = useState<DiscordMessage[]>([]);
+  const [system, setSystem] = useState<SystemLine[]>([]);
+  const [pending, setPending] = useState<PendingLine[]>([]);
+  const [signup, setSignup] = useState<Signup | null>(null);
+  const [loginId, setLoginId] = useState("");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nextId = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+
+  const note = useCallback((text: string, extra: Partial<SystemLine> = {}) => {
+    setSystem((current) => [...current, { id: nextId.current++, time: new Date().toISOString(), text, ...extra }]);
+  }, []);
+
+  const refresh = useCallback(async (id: string) => {
+    const latest = sortByTime(await getMessages(id));
+    setMessages(latest);
+    // Drop pending lines the server now knows about.
+    setPending((current) =>
+      current.filter((line) => !latest.some((message) => isFromVisitor(message) && message.content === line.text)),
+    );
+  }, []);
+
+  // Load the conversation and poll for replies while the chat is open.
+  useEffect(() => {
+    if (!threadId) return;
+    // A failed poll is retried on the next tick; it isn't worth a message.
+    const poll = () => void refresh(threadId).catch(() => undefined);
+    const first = window.setTimeout(poll, 0);
+    const timer = window.setInterval(poll, POLL_MS);
+    if (!loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [threadId, loginId, refresh]);
+
+  // Keep the newest line in view.
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+  }, [messages, system, pending]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [busy, signup]);
+
+  // ── Sending ──────────────────────────────────────────────────────────
+
+  const say = useCallback(
+    async (text: string) => {
+      const problem = checkMessage(text);
+      if (problem) return note(problem, { tone: "error" });
+
+      const current = readThreadId();
+      if (!current) {
+        // First message: ask who they are before it goes out.
+        setSignup({ step: "name", message: text });
+        note("Before your first message reaches Robin: what's your name?");
+        return;
+      }
+
+      const line = { id: nextId.current++, time: new Date().toISOString(), text };
+      setPending((existing) => [...existing, line]);
+      try {
+        await sendMessage(current, text);
+        track("chat_message_sent", {});
+        await refresh(current);
+      } catch {
+        setPending((existing) => existing.filter((item) => item.id !== line.id));
+        note(`Couldn't send that. Try again, or email ${email}.`, { tone: "error" });
+      }
+    },
+    [email, note, refresh],
+  );
+
+  async function finishSignup(name: string, address: string, message: string) {
+    note("Connecting to Robin…");
+    try {
+      const thread = await startThread({ name, email: address, message, phone: "", meta: JSON.stringify(visitMeta()) });
+      saveThreadId(thread.id);
+      track("chat_started", {});
+      const id = await getLoginId(thread.id).catch(() => "");
+      setLoginId(id);
+      note(`Sent. Robin gets it on Discord, and replies show up right here.`, { tone: "accent" });
+      if (id) note(`Your login ID is ${id}. Use /login ${id} to continue on another device.`, { copy: id });
+    } catch {
+      note(`Couldn't reach the message service. Try again, or email ${email}.`, { tone: "error" });
+    }
+  }
+
+  const login = useCallback(
+    async (id: string) => {
+      if (!id) return note("Usage: /login <your login ID>", { tone: "error" });
+      try {
+        const thread = await loginToThread(id);
+        saveThreadId(thread);
+        setLoginId(id);
+        note("Logged in. Loading your conversation…", { tone: "accent" });
+      } catch {
+        note("That login ID didn't work. Check it and try again.", { tone: "error" });
+      }
+    },
+    [note],
+  );
+
+  // ── Start: welcome lines, then any message or login passed to `msg` ──
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const timer = window.setTimeout(() => {
+      note(`You joined ${CHANNEL}. Messages go straight to Robin on Discord.`);
+      if (!readThreadId() && !start.send && start.login === undefined) {
+        note("Type a message and press Enter. Type /help for commands.");
+      }
+      if (start.login !== undefined) void login(start.login);
+      else if (start.send) void say(start.send);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [start, note, login, say]);
+
+  // ── Input ────────────────────────────────────────────────────────────
+
+  async function submit() {
+    const text = input.trim();
+    setInput("");
+    if (!text) return;
+
+    if (signup) {
+      if (text === "/quit" || text === "/cancel") {
+        setSignup(null);
+        return note("Cancelled. Nothing was sent.");
+      }
+      if (signup.step === "name") {
+        if (text.length < NAME_MIN) return note(`Please enter at least ${NAME_MIN} characters.`, { tone: "error" });
+        setSignup({ ...signup, step: "email", name: text });
+        return note(`Nice to meet you, ${text}. Your email, so Robin can reply if you leave?`);
+      }
+      if (!EMAIL_PATTERN.test(text)) return note("That doesn't look like an email address.", { tone: "error" });
+      const { name, message } = signup;
+      setSignup(null);
+      setBusy(true);
+      await finishSignup(name!, text, message);
+      setBusy(false);
+      return;
+    }
+
+    if (text.startsWith("/")) return runSlash(text);
+
+    setBusy(true);
+    await say(text);
+    setBusy(false);
+  }
+
+  async function runSlash(text: string) {
+    const [command, ...args] = text.slice(1).split(/\s+/);
+    switch (command.toLowerCase()) {
+      case "help":
+        note("/login <id>   continue a conversation from another device");
+        note("/id           show your login ID");
+        note("/logout       leave the conversation on this device");
+        note("/clear        clear the screen");
+        note("/quit         back to the shell (or press Ctrl+C or Esc)");
+        return;
+      case "quit":
+      case "exit":
+      case "part":
+      case "q":
+        return onQuit();
+      case "login":
+        setBusy(true);
+        await login(args[0] ?? "");
+        setBusy(false);
+        return;
+      case "id":
+        if (loginId) return note(`Your login ID is ${loginId}.`, { copy: loginId });
+        return note("No conversation yet. Send a message to start one.");
+      case "logout":
+        saveThreadId("");
+        setMessages([]);
+        setPending([]);
+        setLoginId("");
+        return note("Left the conversation on this device. Your login ID still works with /login.");
+      case "clear":
+        setSystem([]);
+        setMessages([]);
+        return;
+      default:
+        note(`Unknown command /${command}. Type /help.`, { tone: "error" });
+    }
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (!busy) void submit();
+      return;
+    }
+    if (event.key === "Escape" || (event.ctrlKey && event.key.toLowerCase() === "c")) {
+      // Ctrl+C with text selected copies it instead.
+      if (event.key !== "Escape" && window.getSelection()?.toString()) return;
+      event.preventDefault();
+      if (signup) {
+        setSignup(null);
+        setInput("");
+        return note("Cancelled. Nothing was sent.");
+      }
+      onQuit();
+    }
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────
+
+  const lines = [
+    ...messages.map((message) => ({
+      key: `m-${message.id}`,
+      time: message.timestamp,
+      node: <Said nick={isFromVisitor(message) ? "you" : "robin"} text={message.content} />,
+    })),
+    ...pending.map((line) => ({
+      key: `p-${line.id}`,
+      time: line.time,
+      node: <Said nick="you" text={line.text} pending />,
+    })),
+    ...system.map((line) => ({
+      key: `s-${line.id}`,
+      time: line.time,
+      node: <Notice line={line} />,
+    })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
+
+  const promptLabel = signup ? (signup.step === "name" ? "[name]" : "[email]") : `[${CHANNEL}]`;
+
+  return (
+    <div className="flex h-full flex-col bg-[#1e1e1e] font-mono text-[13px] leading-relaxed text-white/90">
+      <div className="flex shrink-0 justify-between gap-4 bg-[#1a5fb4] px-3 py-0.5 text-white">
+        <span className="truncate">romori-irc · {CHANNEL} · Messages go to Robin on Discord</span>
+        <span className="hidden shrink-0 sm:inline">/help · Esc to leave</span>
+      </div>
+
+      <div
+        ref={logRef}
+        role="log"
+        aria-live="polite"
+        onClick={() => keepFocusUnlessSelecting(inputRef.current)}
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-2 select-text"
+      >
+        {lines.map((line) => (
+          <div key={line.key} className="flex gap-2 whitespace-pre-wrap break-words">
+            <span className="shrink-0 text-white/40">{clock(line.time)}</span>
+            <span className="min-w-0">{line.node}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex shrink-0 gap-3 bg-[#1a5fb4]/60 px-3 py-0.5 text-white/90">
+        <span>[{clock(new Date().toISOString())}]</span>
+        <span>[visitor{threadId ? "(+v)" : ""}]</span>
+        <span>[2:{CHANNEL}]</span>
+        {busy && <span className="text-white/70">[sending…]</span>}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
+        <span className="shrink-0 font-semibold text-[#8ae234]">{promptLabel}</span>
+        <input
+          ref={inputRef}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={onKeyDown}
+          aria-label={signup ? `Your ${signup.step}` : "Message to Robin"}
+          maxLength={signup ? 120 : MESSAGE_MAX + 50}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode={signup?.step === "email" ? "email" : "text"}
+          className="min-w-0 flex-1 bg-transparent text-white caret-white outline-none"
+        />
+      </div>
+    </div>
+  );
+}
+
+function checkMessage(text: string): string | null {
+  if (text.length < MESSAGE_MIN) return `Messages need at least ${MESSAGE_MIN} characters.`;
+  if (text.length > MESSAGE_MAX) return `Messages can be at most ${MESSAGE_MAX} characters (yours is ${text.length}).`;
+  return null;
+}
+
+function Said({ nick, text, pending }: { nick: "you" | "robin"; text: string; pending?: boolean }) {
+  return (
+    <span className={pending ? "opacity-50" : undefined}>
+      <span className="text-white/40">&lt;</span>
+      <span className={nick === "robin" ? "font-semibold text-[#8ae234]" : "font-semibold text-accent"}>{nick}</span>
+      <span className="text-white/40">&gt;</span> {text}
+    </span>
+  );
+}
+
+function Notice({ line }: { line: SystemLine }) {
+  const [copied, setCopied] = useState(false);
+  const tone = line.tone === "error" ? "text-[#ff7b63]" : line.tone === "accent" ? "text-accent" : "text-white/60";
+
+  return (
+    <span className={tone}>
+      <span className="text-[#62a0ea]">-!-</span> {line.text}
+      {line.copy && (
+        <button
+          type="button"
+          onClick={() => void navigator.clipboard.writeText(line.copy!).then(() => setCopied(true))}
+          className="ml-2 rounded bg-white/10 px-1.5 text-xs text-white hover:bg-white/20"
+        >
+          {copied ? "copied" : "copy"}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function clock(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}

@@ -1,20 +1,9 @@
 import { track } from "@/lib/analytics";
-import { getLoginId, getMessages, loginToThread, sendMessage, startThread } from "@/lib/api/discord";
 import { fetchRepos } from "@/lib/api/github";
-import {
-  EMAIL_PATTERN,
-  isFromVisitor,
-  MESSAGE_MAX,
-  MESSAGE_MIN,
-  NAME_MIN,
-  readThreadId,
-  saveThreadId,
-  sortByTime,
-  timeAgo,
-  visitMeta,
-} from "@/lib/chatThread";
+import { readThreadId, saveThreadId } from "@/lib/chatThread";
 import { yearsSince } from "@/lib/format";
 
+import type { ChatStart } from "./IrcChat";
 import {
   ACCENT_NAMES,
   APPS,
@@ -51,13 +40,8 @@ export type CommandContext = {
   actions: PlaygroundActions;
   history: string[];
   clear: () => void;
-  /**
-   * Asks the visitor a question and waits for the answer. Resolves to null
-   * if they press Ctrl+C. Answers don't go into the command history.
-   */
-  prompt: (question: string) => Promise<string | null>;
-  /** Starts printing Robin's replies to this thread as they arrive. */
-  watchReplies: (threadId: string) => void;
+  /** Switches the terminal to the chat program (`msg`) until the visitor quits it. */
+  startChat: (start: ChatStart) => void;
 };
 
 type Command = {
@@ -207,18 +191,13 @@ const COMMANDS: Record<string, Command> = {
   },
 
   msg: {
-    description: "send Robin a message, e.g. `msg hi!`",
-    run: (args, context) => sendChatMessage(args.join(" "), context),
-  },
-
-  inbox: {
-    description: "read your conversation with Robin",
-    run: (_args, context) => printConversation(context),
+    description: "chat with Robin (IRC style); `msg hi!` also sends right away",
+    run: (args, { startChat }) => startChat({ send: args.join(" ") || undefined }),
   },
 
   login: {
     description: "continue a conversation with your login ID",
-    run: (args, context) => loginToConversation(args[0], context),
+    run: (args, { startChat }) => startChat({ login: args[0] ?? "" }),
   },
 
   logout: {
@@ -396,7 +375,9 @@ const ALIASES: Record<string, string> = {
   ":x": ":q",
   email: "contact",
   reply: "msg",
-  messages: "inbox",
+  inbox: "msg",
+  irc: "msg",
+  messages: "msg",
   work: "projects",
   jobs: "experience",
 };
@@ -449,137 +430,6 @@ export function complete(input: string, data: TerminalData): string[] {
     ...data.links.map((link) => link.label.toLowerCase()),
   ];
   return files.filter((file) => file.startsWith(word));
-}
-
-// ── Messages ───────────────────────────────────────────────────────────
-// The terminal side of the chat. It uses the same thread as the Messages app.
-
-const CANCELLED = "Cancelled. Nothing was sent.";
-
-/**
- * Sends a message. Without a conversation yet, it first asks for the
- * visitor's name and email, then starts one and shows the login ID.
- */
-async function sendChatMessage(text: string, context: CommandContext) {
-  const { print } = context;
-  const threadId = readThreadId();
-
-  if (!threadId) {
-    print.muted("Starting a conversation with Robin. It goes straight to Discord. Ctrl+C cancels.");
-    // A message typed after `msg` is checked first; otherwise it's asked for last.
-    let message = text ? await askMessage(text, context) : "";
-    if (message === null) return print.muted(CANCELLED);
-    const name = await ask(context, "Your name:", (value) =>
-      value.length >= NAME_MIN ? null : `Please enter at least ${NAME_MIN} characters.`,
-    );
-    if (name === null) return print.muted(CANCELLED);
-    const email = await ask(context, "Your email:", (value) =>
-      EMAIL_PATTERN.test(value) ? null : "That doesn't look like an email address.",
-    );
-    if (email === null) return print.muted(CANCELLED);
-    if (!message) message = await askMessage("", context);
-    if (message === null) return print.muted(CANCELLED);
-
-    print.muted("Sending…");
-    try {
-      const thread = await startThread({ name, email, message, phone: "", meta: JSON.stringify(visitMeta()) });
-      saveThreadId(thread.id);
-      track("chat_started", {});
-      print.accent("Sent. Robin gets it on Discord, and replies show up here.");
-      const loginId = await getLoginId(thread.id).catch(() => null);
-      if (loginId) {
-        print.text(`Your login ID: ${loginId}`);
-        print.muted("Save it to continue on another device with `login <id>`. Read the conversation with `inbox`.");
-      }
-      context.watchReplies(thread.id);
-    } catch {
-      printChatError(context);
-    }
-    return;
-  }
-
-  const message = await askMessage(text, context);
-  if (message === null) return print.muted(CANCELLED);
-  try {
-    await sendMessage(threadId, message);
-    track("chat_message_sent", {});
-    print.accent("Sent ✓");
-    context.watchReplies(threadId);
-  } catch {
-    printChatError(context);
-  }
-}
-
-async function printConversation(context: CommandContext) {
-  const { print } = context;
-  const threadId = readThreadId();
-  if (!threadId) return print.muted("No conversation yet. Start one with `msg <your message>`, or `login <id>`.");
-
-  try {
-    const messages = sortByTime(await getMessages(threadId));
-    if (messages.length === 0) return print.muted("No messages yet.");
-    for (const message of messages) {
-      const who = isFromVisitor(message) ? "You" : "Robin";
-      const line = `${who.padEnd(6)}${message.content}`;
-      if (isFromVisitor(message)) print.text(line);
-      else print.accent(line);
-      print.muted(`      ${timeAgo(message.timestamp)}`);
-    }
-    context.watchReplies(threadId);
-  } catch {
-    printChatError(context);
-  }
-}
-
-async function loginToConversation(loginId: string | undefined, context: CommandContext) {
-  const { print } = context;
-  const id = loginId ?? (await ask(context, "Login ID:", (value) => (value ? null : "Please enter your login ID.")));
-  if (id === null) return print.muted("Cancelled.");
-
-  try {
-    const threadId = await loginToThread(id);
-    saveThreadId(threadId);
-    print.accent("Logged in. Here's your conversation:");
-    await printConversation(context);
-  } catch {
-    print.error("login: that login ID didn't work. Check it and try again.");
-  }
-}
-
-/** Uses the text typed after `msg`, or asks for it; checks the length either way. */
-async function askMessage(text: string, context: CommandContext): Promise<string | null> {
-  const check = (value: string) =>
-    value.length < MESSAGE_MIN
-      ? `Please write at least ${MESSAGE_MIN} characters.`
-      : value.length > MESSAGE_MAX
-        ? `Please keep it under ${MESSAGE_MAX} characters (yours is ${value.length}).`
-        : null;
-
-  const problem = text ? check(text.trim()) : null;
-  if (text && !problem) return text.trim();
-  if (problem) context.print.error(problem);
-  return ask(context, "Message:", check);
-}
-
-/** Asks until the answer passes the check. Null means the visitor cancelled. */
-async function ask(
-  context: CommandContext,
-  question: string,
-  check: (value: string) => string | null,
-): Promise<string | null> {
-  for (;;) {
-    const answer = await context.prompt(question);
-    if (answer === null) return null;
-    const value = answer.trim();
-    const problem = check(value);
-    if (!problem) return value;
-    context.print.error(problem);
-  }
-}
-
-function printChatError({ print, data }: CommandContext) {
-  print.error("Couldn't reach the message service. Try again in a minute, or email Robin:");
-  print.link(data.email, `mailto:${data.email}`);
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────

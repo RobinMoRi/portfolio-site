@@ -49,11 +49,13 @@ npm run slicemachine
 
 Click the Terminal icon in the dock, or press `` ` `` or `§` anywhere on the page. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`. `open projects` (or `about`, `experience`, `messages`, `settings`) opens another app.
 
-Visitors can message Robin without leaving the terminal:
+Visitors can chat with Robin without leaving the terminal. `msg` opens an IRC-style chat program (`components/playground/IrcChat.tsx`) in place of the shell:
 
-- **`msg <text>`:** sends a message. The first time, the terminal asks for name and email, then shows a login ID.
-- **`inbox`:** shows the conversation. Robin's replies also appear in the terminal while it's open.
-- **`login <id>` and `logout`:** continue a conversation on another device, or leave it on this one.
+- **Sending:** type and press Enter. The first message asks for name and email inside the chat, then shows a login ID with a copy button. `msg hello` opens the chat and sends "hello" straight away.
+- **Replies:** Robin's replies appear in the chat as they arrive, checked every 5 seconds.
+- **Commands:** `/login <id>`, `/id`, `/logout`, `/clear` and `/help`.
+- **Leaving:** `/quit`, Esc or Ctrl+C returns to the shell. The shell never prints chat messages; they wait in `msg`.
+- **From the shell:** `login <id>` opens the chat and logs in; `logout` leaves the conversation on this device.
 
 The terminal and the Messages app share the same conversation (`lib/chatThread.ts`).
 
