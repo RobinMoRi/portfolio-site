@@ -3,7 +3,9 @@ Proxy for Discord, used to get around Discord's CORS policy.
 Also lists public GitHub repositories for the terminal's `repos` command.
 """
 
+import json
 import os
+import re
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -126,6 +128,43 @@ def get_login_id(thread_id: str) -> str:
     return api.get_encrypted_key_by_thread_id(thread_id)
 
 
+def format_visitor_info(data: InitThreadData, login_id: str) -> str:
+    """
+    One "Label: value" line per detail, for the meta message in Discord:
+
+        Login ID: 1SzAgLyE0jj
+        Name: Ada
+        Email: ada@example.com
+        Page: https://romori.dev/
+        Time zone: Europe/Stockholm
+
+    The browser's details arrive as a JSON object in `meta`; keys such as
+    "timeZone" become "Time zone". Empty values are left out.
+    """
+    details: list[tuple[str, object]] = [
+        ("Login ID", login_id),
+        ("Name", data.name),
+        ("Email", data.email),
+        ("Phone", data.phone),
+    ]
+    try:
+        browser = json.loads(data.meta) if data.meta else {}
+    except ValueError:
+        browser = {"Details": data.meta}
+    if isinstance(browser, dict):
+        details += [(label_for(key), value) for key, value in browser.items()]
+    else:
+        details.append(("Details", data.meta))
+
+    return "\n".join(f"{label}: {value}" for label, value in details if value not in (None, ""))
+
+
+def label_for(key: str) -> str:
+    """Turns a key into a label: timeZone -> Time zone, userAgent -> User agent."""
+    words = re.sub(r"(?<!^)(?=[A-Z])", " ", key).replace("_", " ").lower()
+    return words[:1].upper() + words[1:]
+
+
 @thread_router.post("/init", dependencies=[Depends(RateLimiter(times=5, hours=1))])
 def init_conversation(data: InitThreadData) -> InitThreadResponse:
     # Start new thread
@@ -133,11 +172,11 @@ def init_conversation(data: InitThreadData) -> InitThreadResponse:
     thread = api.start_thread(data.name)
     api.add_bot_to_thread(thread.id)
 
-    ## Meta data, with the visitor's login ID first so it can be found again in Discord.
-    ## Meta messages are hidden from the visitor's view of the conversation.
+    ## Who the visitor is and where they came from, for Robin. Meta messages are
+    ## hidden from the visitor's view of the conversation.
     login_id = api.get_encrypted_key_by_thread_id(thread.id)
     api.create_thread_message(
-        message=f"Login ID: {login_id}\n{data.meta}", thread_id=thread.id, meta=True
+        message=format_visitor_info(data, login_id), thread_id=thread.id, meta=True
     )
 
     ## Initial message
