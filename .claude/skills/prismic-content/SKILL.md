@@ -49,7 +49,7 @@ The CV keeps the sections of Robin's earlier LaTeX CV, in this order. Fill every
 **Always ask Robin before writing the address or the phone number**, every time you author CV content, even if they are already filled in: the CV is public. Ask whether to include each one and what it should be. Then write them in exactly these formats:
 
 - **Phone:** `(+46) 70 12 34 567`, with the country code in brackets, then the number without its leading 0, in groups of 2, 2, 2 and 3 digits.
-- **Address:** `Storgatan 12, 11122 Stockholm`, as street and number, a comma, then the postcode without a space, then the city.
+- **Address:** `Storgatan 12, 111 22 Stockholm`, as street and number, a comma, then the postcode with a space after its third digit, then the city.
 
 These examples are made up; never copy them into the CV. If Robin says no, leave the field empty and it won't show.
 
