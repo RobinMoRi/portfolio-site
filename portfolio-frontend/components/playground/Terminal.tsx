@@ -194,7 +194,10 @@ export default function Terminal({ data, focused }: TerminalProps) {
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={onKeyDown}
-          disabled={busy}
+          // Read-only, not disabled, while a command runs: a disabled input
+          // loses focus, so the visitor had to click back in after slow commands.
+          readOnly={busy}
+          aria-busy={busy}
           aria-label="Terminal command"
           autoComplete="off"
           autoCapitalize="off"

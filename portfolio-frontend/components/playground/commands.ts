@@ -354,6 +354,60 @@ const COMMANDS: Record<string, Command> = {
     hidden: true,
     run: (_args, { print }) => print.muted("↑ ↑ ↓ ↓ ← → ← → B A. Try it on the page, not in here."),
   },
+
+  // Robin builds AI agents and the evals that test them; these two play on that.
+  // Everything personal comes from Prismic: the current job and its skills.
+  eval: {
+    description: "",
+    hidden: true,
+    run: async (args, { print, data }) => {
+      if ((args[0] ?? "").toLowerCase() !== "robin") return print.error("usage: eval robin");
+      track("easter_egg_found", { egg: "eval" });
+      const job = currentJob(data);
+      const evals: [string, number][] = [
+        ...(job?.skills ?? []).slice(0, 4).map((skill): [string, number] => [snakeCase(skill), steadyScore(skill)]),
+        ["coffee_dependency", 1],
+        ["mornings", 0.41],
+      ];
+      print.accent(`Running ${evals.length} evals on ${snakeCase(data.name.split(" ")[0] || "robin")}-v${new Date().getFullYear()}…`);
+      for (const [name, score] of evals) {
+        await pause(260);
+        const row = `${name.padEnd(26)} ${score.toFixed(2)}`;
+        if (score >= 0.5) print.text(`✓ ${row}`);
+        else print.error(`✗ ${row}  (flaky)`);
+      }
+      print.blank();
+      print.text(`${evals.length - 1}/${evals.length} passed · p95 latency: one coffee`);
+      if (job) print.muted(`Robin builds evals like these for AI agents at ${job.org}. \`open experience\` for more.`);
+    },
+  },
+
+  agent: {
+    description: "",
+    hidden: true,
+    run: async (args, { print, data }) => {
+      track("easter_egg_found", { egg: "agent" });
+      const task = args.join(" ") || "find robin a job";
+      const job = currentJob(data);
+      const firstName = data.name.split(" ")[0] || "Robin";
+      const hiring = /job|hire|hiring|role|recruit/i.test(task);
+      const spans: [string, string, string][] = [
+        ["think", `"${task}"? Start with the résumé`, "112 ms"],
+        ["tool", `open_resume() → ${data.work.length} roles, ${data.education.length} degrees`, "84 ms"],
+        ["tool", `search(skills="agents") → ${job ? `${job.title} at ${job.org}` : "a match"}`, "296 ms"],
+        ["eval", "judge(candidate) → 0.97, guardrails passed", "418 ms"],
+        ["answer", hiring ? `"Hire ${firstName}."` : `"Ask ${firstName}: msg <your question>"`, "1,204 tokens"],
+      ];
+      print.accent(`▸ trace ${traceId()} · ${spans.length} spans`);
+      for (const [index, [kind, detail, cost]] of spans.entries()) {
+        await pause(index === 0 ? 300 : 520);
+        print.text(`  ${index === spans.length - 1 ? "└" : "├"} ${kind.padEnd(7)}${detail}  ${cost}`);
+      }
+      print.blank();
+      print.muted("Traced the way Robin traces agents in Langfuse.");
+      if (hiring && data.cvUrl) print.link("→ The CV, as the agent suggests", data.cvUrl);
+    },
+  },
 };
 
 const APP_ALIASES: Record<string, AppId> = {
@@ -487,12 +541,43 @@ function printEntry(entry: TerminalEntry, print: Printer) {
   entry.links.forEach((link) => print.link(`→ ${link.label}`, link.url));
 }
 
+// ── Helpers for the AI easter eggs ─────────────────────────────────────
+
+function currentJob(data: TerminalData): TerminalEntry | undefined {
+  return data.work.find((entry) => entry.active) ?? data.work[0];
+}
+
+function pause(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/** "Agentic AI" → "agentic_ai", as an eval or model name. */
+function snakeCase(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+/** A score between 0.90 and 0.99 that stays the same for the same skill. */
+function steadyScore(text: string) {
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return 0.9 + (hash % 10) / 100;
+}
+
+function traceId() {
+  return Math.floor(Math.random() * 0xffff)
+    .toString(16)
+    .padStart(4, "0");
+}
+
 function printSecrets({ print }: CommandContext) {
   track("easter_egg_found", { egg: "secrets" });
   print.accent("You found the secrets file. Things to try:");
   print.text("  fly                 launch a drone");
   print.text("  cruise              cruise control for your cursor");
   print.text("  sudo hire robin     you know what this does");
+  print.text("  eval robin          run the test suite");
+  print.text("  agent find robin a job");
+  print.text("                      watch an AI agent work");
   print.text("  vim                 good luck");
   print.text("  rm -rf /            please don't");
   print.text("  ↑↑↓↓←→←→BA          on the page, not in here");
