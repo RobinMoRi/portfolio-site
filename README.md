@@ -28,10 +28,7 @@ This portfolio site is built using the following languages and tools:
 
 The `caddy` service in `docker-compose.yml` receives all traffic on ports 80 and 443 and routes it by host name. The routes are in `caddy/Caddyfile`.
 
-Caddy gets and renews every certificate by itself:
-
-- **romori.dev hosts:** these sit behind the Cloudflare proxy, so Caddy uses the DNS challenge with a Cloudflare API token.
-- **Wedding site:** its domain points straight at the droplet, so Caddy uses the normal HTTP challenge.
+Caddy gets and renews every certificate by itself. The romori.dev hosts sit behind the Cloudflare proxy, so Caddy uses the DNS challenge with a Cloudflare API token.
 
 The server needs `/etc/secrets/caddy.env` with one line:
 

@@ -47,16 +47,3 @@ api.romori.dev {
 
 	import proxy api-prod:8080
 }
-
-# This domain points straight at the droplet, so the default HTTP challenge works.
-christinadaniel2026.se, www.christinadaniel2026.se {
-	encode zstd gzip
-
-	handle /api/* {
-		import proxy daniel-christina-wedding-backend:8000
-	}
-
-	handle {
-		import proxy daniel-christina-wedding-frontend:3000
-	}
-}
