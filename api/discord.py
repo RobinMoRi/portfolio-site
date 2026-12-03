@@ -6,6 +6,11 @@ import string
 
 BASE62_ALPHABET = string.digits + string.ascii_letters
 
+# Seconds to wait for Discord. Without a limit, a hung call would hold its
+# request (or a visitor's live stream) open indefinitely; this way it fails
+# and shows up in error tracking.
+TIMEOUT = 10
+
 # Discord IDs are numbers of up to 20 digits.
 DISCORD_ID = re.compile(r"[0-9]{1,20}")
 
@@ -33,6 +38,7 @@ class DiscordApi:
                 "auto_archive_duration": 10080,
             },
             headers=self.headers,
+            timeout=TIMEOUT,
         )
         res.raise_for_status()
         return Thread(**res.json())
@@ -41,6 +47,7 @@ class DiscordApi:
         res = requests.put(
             url=f"https://discord.com/api/v10/channels/{thread_id}/thread-members/{self.bot_id}",
             headers=self.headers,
+            timeout=TIMEOUT,
         )
         res.raise_for_status()
 
@@ -54,6 +61,7 @@ class DiscordApi:
             url=f"https://discord.com/api/v10/channels/{thread_id}/messages",
             json=data,
             headers=self.headers,
+            timeout=TIMEOUT,
         )
         res.raise_for_status()
         return res.json()
@@ -72,6 +80,7 @@ class DiscordApi:
         res = requests.get(
             url=f"https://discord.com/api/v10/channels/{thread_id}",
             headers=self.headers,
+            timeout=TIMEOUT,
         )
         # Not found, or a channel the bot can't see. Rate limits and Discord
         # being down still raise, as before.
@@ -87,6 +96,7 @@ class DiscordApi:
         res = requests.get(
             url=f"https://discord.com/api/v10/channels/{thread_id}/messages",
             headers=self.headers,
+            timeout=TIMEOUT,
         )
         res.raise_for_status()
         return res.json()
