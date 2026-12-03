@@ -6,9 +6,13 @@ export type Repo = {
   description: string | null;
   html_url: string;
   created_at: string;
+  pushed_at: string;
+  language: string | null;
+  stargazers_count: number;
+  fork: boolean;
 };
 
-/** Public repositories, newest first. Used by the terminal's `repos` command. */
+/** Public repositories, newest first. Used by the Repositories app and the terminal's `repos`. */
 export async function fetchRepos(): Promise<Repo[]> {
   const repos = await fetchJson<Repo[]>(paths.repos);
 
