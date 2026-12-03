@@ -1,4 +1,4 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { PRISMIC_CACHE_TAG } from "@/prismicio";
@@ -23,7 +23,11 @@ export async function POST(request: Request) {
     }
   }
 
+  // Clear the cached Prismic responses, and the finished pages built from
+  // them: the prerendered HTML isn't tagged "prismic", so without the second
+  // call Next keeps serving the old page until its hourly rebuild.
   revalidateTag(PRISMIC_CACHE_TAG, { expire: 0 });
+  revalidatePath("/", "layout");
 
   return NextResponse.json({ revalidated: true, now: Date.now() });
 }

@@ -35,7 +35,7 @@ Caddy gets and renews every certificate by itself. The romori.dev hosts sit behi
 The server needs `/etc/secrets/caddy.env` with one line:
 
 ```sh
-CLOUDFLARE_API_TOKEN=<token with Zone → DNS → Edit for romori.dev>
+CLOUDFLARE_API_TOKEN=<token for romori.dev with DNS Edit and Zone Read>
 ```
 
 Cloudflare's SSL/TLS mode for romori.dev must be **Full (strict)**. With Flexible, Cloudflare talks HTTP to Caddy, Caddy redirects to HTTPS, and visitors get a redirect loop.
