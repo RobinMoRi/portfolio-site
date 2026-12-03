@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start -p 8000",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "slicemachine": "start-slicemachine"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prismicio/client": "^7.23.1",
@@ -22,14 +21,12 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@slicemachine/adapter-next": "^0.3.100",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^10",
+    "eslint": "^9",
     "eslint-config-next": "^16.5.0",
-    "slice-machine-ui": "^2.21.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
   }

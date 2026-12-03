@@ -1,0 +1,12 @@
+{
+  "repositoryName": "romori-portfolio",
+  "libraries": [
+    "./slices"
+  ],
+  "routes": [
+    {
+      "type": "home",
+      "path": "/"
+    }
+  ]
+}
