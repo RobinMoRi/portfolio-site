@@ -30,6 +30,29 @@ All personal text on romori.dev comes from the Prismic repository `romori-portfo
 - **Site** (`title`, `description`, `aboutme`): plain and direct, first person, a short intro plus bullets. No buzzwords.
 - **CV** (`cv_*` fields and the `cv` document): formal and complete, one bullet per paragraph or list item, past tense for past jobs.
 
+## Writing the CV
+
+The CV keeps the sections of Robin's earlier LaTeX CV, in this order. Fill every one, and don't add or drop sections without asking.
+
+| Section | Comes from |
+| --- | --- |
+| Header: name, position, address, phone, email, links | `home` (name, email, links) and `cv` (position, address, phone) |
+| Summary | `cv.summary` |
+| Education | `reusableexperience` tagged `education` |
+| Work Experience | the other `reusableexperience` documents |
+| Side Projects | `sideproject` with "Show on CV" on |
+| Extracurricular Activity | `cv.extracurricular` |
+| Certifications and courses | `cv.courses` |
+| Skills | `cv.skills`, a label per row such as Back-end, Front-end, Programming, Languages |
+| References | `cv.references`, usually "Available upon request" |
+
+**Always ask Robin before writing the address or the phone number**, every time you author CV content, even if they are already filled in: the CV is public. Ask whether to include each one and what it should be. Then write them in exactly these formats:
+
+- **Phone:** `(+46) 70 12 34 567`, with the country code in brackets, then the number without its leading 0, in groups of 2, 2, 2 and 3 digits.
+- **Address:** `Storgatan 12, 11122 Stockholm`, as street and number, a comma, then the postcode without a space, then the city.
+
+These examples are made up; never copy them into the CV. If Robin says no, leave the field empty and it won't show.
+
 ## Writing content
 
 Use the Prismic MCP tools.
