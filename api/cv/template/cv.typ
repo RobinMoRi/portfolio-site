@@ -107,24 +107,29 @@
   ]
 }
 
+/// One job, degree or project. Like the LaTeX version, an entry is never split
+/// across pages: it moves to the next page whole.
 #let entry(item, first: false) = {
-  v(if first { heading-to-entry } else { entry-gap })
-  block(breakable: false, sticky: true, grid(
-    columns: (1fr, auto),
-    row-gutter: entry-row-gap,
-    text(size: 10pt, weight: "bold", fill: darktext, item.org),
-    align(right, text(size: 9pt, style: "italic", fill: graytext, item.location)),
-    text(size: 8pt, weight: "regular", fill: graytext, smallcaps(item.title)),
-    align(right, text(size: 8pt, style: "italic", fill: graytext, item.date)),
-  ))
+  // Weak, so the gap disappears when the entry starts a page.
+  v(if first { heading-to-entry } else { entry-gap }, weak: true)
   let bullets = item.bullets.map(runs)
   if item.skills.len() > 0 {
     bullets.push[#text(weight: "bold")[Skills:] #item.skills.join(" · ")]
   }
-  if bullets.len() > 0 {
-    v(entry-to-bullets)
-    list(..bullets)
-  }
+  block(breakable: false, {
+    grid(
+      columns: (1fr, auto),
+      row-gutter: entry-row-gap,
+      text(size: 10pt, weight: "bold", fill: darktext, item.org),
+      align(right, text(size: 9pt, style: "italic", fill: graytext, item.location)),
+      text(size: 8pt, weight: "regular", fill: graytext, smallcaps(item.title)),
+      align(right, text(size: 8pt, style: "italic", fill: graytext, item.date)),
+    )
+    if bullets.len() > 0 {
+      v(entry-to-bullets)
+      list(..bullets)
+    }
+  })
 }
 
 #let table-rows(rows) = {

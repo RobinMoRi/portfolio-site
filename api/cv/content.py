@@ -145,13 +145,15 @@ def _contacts(home: dict[str, Any], cv: dict[str, Any]) -> list[dict[str, str]]:
 
 def _experience_entry(doc: Document) -> dict[str, Any]:
     data = doc["data"]
+    # Degrees have no skills line on the CV; their skill tags are for the site.
+    is_degree = "education" in doc["tags"]
     return {
         "org": data.get("institute") or "",
         "location": data.get("cv_location") or "",
         "title": data.get("cv_title") or data.get("title") or "",
         "date": _period(data.get("start"), data.get("end"), _is_current(doc)),
         "bullets": _bullets(data.get("cv_description")) or _bullets(data.get("description")),
-        "skills": [item["skill"] for item in data.get("skills") or [] if item.get("skill")],
+        "skills": [] if is_degree else [item["skill"] for item in data.get("skills") or [] if item.get("skill")],
     }
 
 
