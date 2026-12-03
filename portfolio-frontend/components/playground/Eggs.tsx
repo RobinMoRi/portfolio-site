@@ -107,18 +107,21 @@ export function Platoon() {
   );
 }
 
-// ── rm -rf / ───────────────────────────────────────────────────────────
-// A fake crash and reboot. Nothing is deleted.
+// ── rm -rf / and Power Off ─────────────────────────────────────────────
+// A fake shutdown and reboot, in systemd's style. Nothing is deleted.
 
 const CRASH_LINES = [
-  "rm: removing /portfolio/projects ...",
-  "rm: removing /portfolio/experience ...",
-  "rm: removing /portfolio/ego ...",
+  "[  OK  ] Stopped target Graphical Interface.",
+  "[  OK  ] Stopped portfolio.service - Robin's portfolio.",
+  "[  OK  ] Unmounted /home/robin/projects.",
+  "[FAILED] Failed to unmount /home/robin/ego: Device or resource busy",
+  "         Reached target System Power Off.",
   "",
-  "Kernel panic - not syncing: Attempted to kill a portfolio",
+  "romori login: rebooting ...",
   "",
-  "Rebooting romori.dev ...",
-  "Restoring from backup ... done.",
+  ":: Running early hook [udev]",
+  "[  OK  ] Started portfolio.service - Robin's portfolio.",
+  "[  OK  ] Reached target Graphical Interface.",
   "",
   "Nice try. 🙂",
 ];
@@ -128,7 +131,7 @@ export function Crash({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     if (shown < CRASH_LINES.length) {
-      const timer = window.setTimeout(() => setShown((count) => count + 1), shown < 3 ? 260 : 420);
+      const timer = window.setTimeout(() => setShown((count) => count + 1), shown < 5 ? 220 : 380);
       return () => window.clearTimeout(timer);
     }
     const done = window.setTimeout(onDone, 1400);
@@ -141,8 +144,18 @@ export function Crash({ onDone }: { onDone: () => void }) {
       className="fixed inset-0 z-[60] overflow-hidden bg-black p-6 font-mono text-sm leading-relaxed text-[#d6d6d6] sm:p-10"
     >
       {CRASH_LINES.slice(0, shown).map((line, index) => (
-        <div key={index} className={line.startsWith("Kernel") ? "text-red-400" : undefined}>
-          {line || " "}
+        <div key={index}>
+          {line.startsWith("[  OK  ]") ? (
+            <>
+              [<span className="text-[#8ae234]">  OK  </span>]{line.slice(8)}
+            </>
+          ) : line.startsWith("[FAILED]") ? (
+            <>
+              [<span className="text-[#ef2929]">FAILED</span>]{line.slice(8)}
+            </>
+          ) : (
+            line || " "
+          )}
         </div>
       ))}
       <span className="cursor-blink">▌</span>

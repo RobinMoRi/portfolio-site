@@ -1,8 +1,8 @@
 import * as prismic from "@prismicio/client";
 
+import Desktop from "@/components/desktop/Desktop";
 import Playground from "@/components/playground/Playground";
 import type { TerminalData, TerminalEntry } from "@/components/playground/types";
-import Stage from "@/components/stage/Stage";
 import { getSiteContent, type Experience, type Project, type SiteContent } from "@/lib/content";
 import { formatPeriod } from "@/lib/format";
 
@@ -13,20 +13,20 @@ export default async function Home() {
   const content = await getSiteContent();
 
   return (
-    <Playground data={toTerminalData(content)}>
-      <Stage content={content} />
+    <Playground>
+      <Desktop content={content} terminalData={toTerminalData(content)} />
     </Playground>
   );
 }
 
 /** The terminal runs in the browser, so it gets plain text instead of Prismic fields. */
-function toTerminalData({ home, work, education, projects }: SiteContent): TerminalData {
+function toTerminalData({ home, aboutText, work, education, projects }: SiteContent): TerminalData {
   const starts = work.map((job) => job.start).filter((start): start is string => Boolean(start));
 
   return {
     name: home.name,
     headline: home.headline,
-    intro: home.intro.map((block) => ("text" in block ? block.text : "")).filter(Boolean),
+    intro: aboutText,
     location: home.location,
     email: home.email,
     cvUrl: home.cvUrl,

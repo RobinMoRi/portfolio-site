@@ -6,31 +6,33 @@ import { complete, runCommand, type CommandContext, type Line, type LineKind, ty
 import { usePlayground } from "./Playground";
 import type { TerminalData } from "./types";
 
-const PROMPT = "visitor@romori.dev:~$";
+const PROMPT = "visitor@romori:~$";
 
 const LINE_STYLES: Record<LineKind, string> = {
-  input: "text-fg",
-  text: "text-fg/90",
-  muted: "text-muted",
+  input: "text-white",
+  text: "text-white/90",
+  muted: "text-white/55",
   accent: "text-accent",
-  error: "text-red-400",
+  error: "text-[#ff7b63]",
 };
 
 type TerminalProps = {
-  open: boolean;
   data: TerminalData;
+  /** True while this window is in front; the input takes focus then. */
+  focused: boolean;
 };
 
-/** A Quake-style console that drops down from the top of the page. */
-export default function Terminal({ open, data }: TerminalProps) {
+/** The contents of the Terminal window: a small shell over the site's content. */
+export default function Terminal({ data, focused }: TerminalProps) {
   const actions = usePlayground();
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
-  const greeted = useRef(false);
 
-  const [lines, setLines] = useState<Line[]>([]);
+  // Greeting lines get negative ids, so they never clash with nextId.
+  const [lines, setLines] = useState<Line[]>(() =>
+    [...data.greeting, ""].map((text, index) => ({ id: -1 - index, kind: "muted" as const, text })),
+  );
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
@@ -52,22 +54,9 @@ export default function Terminal({ open, data }: TerminalProps) {
     [append],
   );
 
-  // Open and close the native dialog together with the `open` prop.
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-      if (!greeted.current) {
-        greeted.current = true;
-        data.greeting.forEach((line) => print.muted(line));
-        print.blank();
-      }
-      inputRef.current?.focus();
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open, data.greeting, print]);
+    if (focused) inputRef.current?.focus();
+  }, [focused]);
 
   // Keep the newest line in view.
   useEffect(() => {
@@ -146,80 +135,55 @@ export default function Terminal({ open, data }: TerminalProps) {
       return;
     }
 
-    // The same key that opened the console closes it, when nothing is typed.
-    if ((event.key === "`" || event.key === "§") && input === "") {
+    if (event.ctrlKey && event.key.toLowerCase() === "d" && input === "") {
       event.preventDefault();
       actions.closeTerminal();
     }
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-label="Terminal"
-      onCancel={(event) => {
-        event.preventDefault();
-        actions.closeTerminal();
-      }}
-      onClose={() => actions.closeTerminal()}
-      onClick={(event) => {
-        // A click on the backdrop closes the console; a click inside focuses the input.
-        if (event.target === dialogRef.current) actions.closeTerminal();
-        else inputRef.current?.focus();
-      }}
-      className="console-drop fixed inset-x-0 top-0 bottom-auto m-0 h-[min(70dvh,560px)] max-h-none w-full max-w-none border-0 border-b border-line bg-surface/95 p-0 font-mono text-[13px] text-fg shadow-2xl shadow-black/60 backdrop-blur-md open:flex open:flex-col"
+    <div
+      ref={scrollRef}
+      onClick={() => inputRef.current?.focus()}
+      className="h-full overflow-y-auto bg-[#1e1e1e] px-3 py-2 font-mono text-[13px] leading-relaxed"
     >
-      <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-faint">
-        <span>romori.dev — terminal</span>
-        <span className="hidden sm:inline">esc to close</span>
-        <button
-          type="button"
-          onClick={() => actions.closeTerminal()}
-          className="rounded px-1.5 text-muted hover:text-fg sm:hidden"
-        >
-          close
-        </button>
+      <div role="log" aria-live="polite">
+        {lines.map((line) => (
+          <div key={line.id} className={`min-h-[1.6em] whitespace-pre-wrap break-words ${LINE_STYLES[line.kind]}`}>
+            {line.href ? (
+              <a
+                href={line.href}
+                target={line.href.startsWith("mailto:") ? undefined : "_blank"}
+                rel="noreferrer"
+                className="underline decoration-white/30 underline-offset-2 hover:text-accent hover:decoration-accent"
+              >
+                {line.text}
+              </a>
+            ) : (
+              line.text
+            )}
+          </div>
+        ))}
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 leading-relaxed">
-        <div role="log" aria-live="polite">
-          {lines.map((line) => (
-            <div key={line.id} className={`min-h-[1.6em] whitespace-pre-wrap break-words ${LINE_STYLES[line.kind]}`}>
-              {line.href ? (
-                <a
-                  href={line.href}
-                  target={line.href.startsWith("mailto:") ? undefined : "_blank"}
-                  rel="noreferrer"
-                  className="underline decoration-faint underline-offset-2 hover:text-accent hover:decoration-accent"
-                >
-                  {line.text}
-                </a>
-              ) : (
-                line.text
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 text-accent" aria-hidden="true">
-            {PROMPT}
-          </span>
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={busy}
-            aria-label="Terminal command"
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-fg caret-accent outline-none focus-visible:outline-none"
-          />
-        </div>
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 font-semibold text-[#8ae234]" aria-hidden="true">
+          {PROMPT}
+        </span>
+        <input
+          ref={inputRef}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={onKeyDown}
+          disabled={busy}
+          aria-label="Terminal command"
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 bg-transparent text-white caret-white outline-none focus-visible:outline-none"
+        />
       </div>
-    </dialog>
+    </div>
   );
 }

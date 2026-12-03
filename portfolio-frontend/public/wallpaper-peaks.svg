@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
+  <!-- Three layers of peaks; the accent glow behind them shows through. -->
+  <path d="M0 360 L180 250 L310 320 L470 170 L620 300 L760 210 L900 330 L1060 140 L1210 290 L1360 220 L1600 330 L1600 600 L0 600 Z"
+        fill="#9fb4d8" fill-opacity="0.10"/>
+  <path d="M0 430 L140 360 L290 420 L430 300 L560 400 L720 330 L850 420 L1000 290 L1150 390 L1300 340 L1460 410 L1600 360 L1600 600 L0 600 Z"
+        fill="#0d1426" fill-opacity="0.75"/>
+  <path d="M1000 290 L1050 320 L1030 318 L1000 302 L975 316 L960 312 Z" fill="#ffffff" fill-opacity="0.18"/>
+  <path d="M0 500 L200 450 L380 500 L560 430 L740 490 L930 440 L1120 500 L1320 455 L1600 505 L1600 600 L0 600 Z"
+        fill="#06080d"/>
+</svg>

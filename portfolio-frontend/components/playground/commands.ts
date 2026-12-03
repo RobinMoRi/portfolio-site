@@ -3,11 +3,11 @@ import { fetchRepos } from "@/lib/api/github";
 import { yearsSince } from "@/lib/format";
 
 import {
-  ACCENTS,
-  SECTIONS,
+  ACCENT_NAMES,
+  APPS,
   type Accent,
+  type AppId,
   type PlaygroundActions,
-  type Section,
   type TerminalData,
   type TerminalEntry,
 } from "./types";
@@ -149,10 +149,13 @@ const COMMANDS: Record<string, Command> = {
   },
 
   open: {
-    description: "open a link, e.g. `open github`",
-    run: (args, { print, data }) => {
+    description: "open an app or a link, e.g. `open projects` or `open github`",
+    run: (args, { print, data, actions }) => {
       const target = args[0]?.toLowerCase();
-      if (!target) return print.error("open: what should I open? Try `open github`.");
+      if (!target) return print.error("open: what should I open? Try `open projects` or `open github`.");
+
+      const app = toApp(target);
+      if (app) return actions.openApp(app);
 
       const link =
         data.links.find((item) => item.label.toLowerCase() === target)?.url ??
@@ -194,11 +197,11 @@ const COMMANDS: Record<string, Command> = {
   },
 
   theme: {
-    description: `change the accent colour (${ACCENTS.join(", ")})`,
+    description: "change the accent colour, e.g. `theme green`",
     run: (args, { print, actions }) => {
       const choice = args[0] as Accent | undefined;
-      if (!choice) return print.text(`Current theme: ${actions.accent}. Options: ${ACCENTS.join(", ")}`);
-      if (!ACCENTS.includes(choice)) return print.error(`theme: unknown theme '${choice}'`);
+      if (!choice) return print.text(`Current accent: ${actions.accent}. Options: ${ACCENT_NAMES.join(", ")}`);
+      if (!ACCENT_NAMES.includes(choice)) return print.error(`theme: unknown accent '${choice}'`);
       actions.setAccent(choice);
       print.accent(`Theme set to ${choice}.`);
     },
@@ -303,17 +306,21 @@ const COMMANDS: Record<string, Command> = {
   },
 
   cd: {
-    description: `jump to a section (${SECTIONS.join(", ")})`,
+    description: "",
+    hidden: true,
     run: (args, { print, actions }) => {
       const target = (args[0] ?? "").replace(/\/$/, "").toLowerCase();
       if (!target || target === "~") return;
-      const section = SECTION_ALIASES[target] ?? target;
-      if (!SECTIONS.includes(section as Section)) {
-        return print.error(`cd: ${target}: no such section. Try ${SECTIONS.join(", ")}.`);
-      }
-      actions.showSection(section as Section);
-      actions.closeTerminal();
+      const app = toApp(target);
+      if (!app) return print.error(`cd: ${target}: No such file or directory`);
+      actions.openApp(app);
     },
+  },
+
+  poweroff: {
+    description: "",
+    hidden: true,
+    run: (_args, { actions }) => actions.crash(),
   },
 
   konami: {
@@ -323,13 +330,23 @@ const COMMANDS: Record<string, Command> = {
   },
 };
 
-const SECTION_ALIASES: Record<string, Section> = {
-  projects: "work",
+const APP_ALIASES: Record<string, AppId> = {
+  work: "projects",
+  files: "projects",
   education: "experience",
-  "..": "now",
+  resume: "experience",
+  chat: "messages",
+  "..": "about",
 };
 
+function toApp(name: string): AppId | null {
+  const app = APP_ALIASES[name] ?? name;
+  return (APPS as readonly string[]).includes(app) ? (app as AppId) : null;
+}
+
 const ALIASES: Record<string, string> = {
+  reboot: "poweroff",
+  shutdown: "poweroff",
   about: "whoami",
   "?": "help",
   quit: "exit",
@@ -460,9 +477,10 @@ function printNeofetch(data: TerminalData, accent: Accent, print: Printer) {
     `Host:     ${current ? `${current.title} @ ${current.org}` : "between jobs"}`,
     `Uptime:   ${years !== null ? `${years} years in tech` : "a while"}`,
     `Packages: ${current?.skills.slice(0, 5).join(", ") || "coffee"}`,
-    `Location: ${data.location}`,
+    ...(data.location ? [`Location: ${data.location}`] : []),
     `Shell:    romori-sh`,
-    `Theme:    ${accent}`,
+    `DE:       GNOME, in a browser tab`,
+    `Theme:    Adwaita-dark (${accent})`,
   ];
   const rows = Math.max(DRONE_ART.length, info.length);
   for (let index = 0; index < rows; index += 1) {

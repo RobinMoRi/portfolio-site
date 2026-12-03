@@ -1,6 +1,6 @@
 # romori.dev frontend
 
-A single-screen portfolio built with Next.js and Prismic: your first name in huge type that reacts to the cursor, a dot field behind it, and one panel with four tabs (now, work, experience, contact). It also has a terminal and a few easter eggs.
+A single-screen portfolio that looks like a GNOME desktop (Adwaita dark, Arch blue accent), built with Next.js and Prismic. Each section is an app in the dock that opens in a draggable window: About, Projects, Résumé, Terminal, Messages and Settings. The workspace pill in the top bar opens Activities, an app grid with a few hidden apps.
 
 ## Update content
 
@@ -8,15 +8,17 @@ All content lives in Prismic. Publishing a document updates the site, with no co
 
 | What you see | Prismic document |
 |---|---|
-| Name, headline, intro, links, email, CV, SEO text | **Home** (single document) |
+| About window text | **AboutMe** page (its Text Block slices) |
+| Name, headline, avatar, links, email, CV, SEO text | **Home** (single document) |
 | Terminal greeting and extra commands | **Home → Terminal** tab |
-| Now, and the Experience tab | **ReusableExperience** documents. Tag a document `education` to list it under Education. The job with no end date is shown under Now. |
-| Work tab | **SideProject** documents |
+| Résumé window and "Now" in About | **ReusableExperience** documents. Tag a document `education` to list it under Education. The job with no end date is shown under Now. |
+| Projects window | **SideProject** documents |
+| Settings → About, "built with" text | **footercontent** page |
 
 Until a **Home** document is published, and for fields left empty there:
 
 - **Headline:** your current job, such as "AI Engineer at Odevo".
-- **Intro:** left out.
+- **Avatar:** your initials.
 - **Email, links and CV:** the values in `lib/defaults.ts`, which the old site had in its code.
 
 ### Add a terminal command without code
@@ -45,9 +47,7 @@ npm run slicemachine
 
 ## Terminal
 
-Press `` ` `` or `§` anywhere on the page, or use the `>_ terminal` link in the bottom corner. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`. `cd work` (or `now`, `experience`, `contact`) switches the panel.
-
-Keys 1–4 switch the tabs too.
+Click the Terminal icon in the dock, or press `` ` `` or `§` anywhere on the page. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`. `open projects` (or `about`, `experience`, `messages`, `settings`) opens another app.
 
 ## Analytics
 

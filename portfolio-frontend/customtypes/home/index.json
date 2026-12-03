@@ -20,15 +20,6 @@
           "placeholder": "One line under your name"
         }
       },
-      "intro": {
-        "type": "StructuredText",
-        "config": {
-          "label": "Intro",
-          "placeholder": "Two or three sentences about you",
-          "allowTargetBlank": true,
-          "multi": "paragraph,strong,em,hyperlink"
-        }
-      },
       "location": {
         "type": "Text",
         "config": {

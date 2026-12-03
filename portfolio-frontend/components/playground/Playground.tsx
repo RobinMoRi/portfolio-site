@@ -4,10 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { track } from "@/lib/analytics";
 
-import ChatPanel from "./ChatPanel";
 import { Crash, Drone, Platoon } from "./Eggs";
-import Terminal from "./Terminal";
-import type { Accent, PlaygroundActions, Section, TerminalData } from "./types";
+import { ACCENTS, APPS, type Accent, type AppId, type PlaygroundActions, type Windows } from "./types";
 
 const PlaygroundContext = createContext<PlaygroundActions | null>(null);
 
@@ -34,37 +32,74 @@ const KONAMI = [
   "a",
 ];
 
-type PlaygroundProps = {
-  data: TerminalData;
-  children: React.ReactNode;
-};
+/** The About window is open when the page loads; everything else starts closed. */
+function initialWindows(): Windows {
+  const windows = {} as Windows;
+  for (const app of APPS) {
+    windows[app] = { open: app === "about", z: app === "about" ? 1 : 0, position: null, maximized: false };
+  }
+  return windows;
+}
 
 /**
- * Holds everything interactive on the page: the visible section, the
- * terminal, the chat and the easter eggs.
+ * Holds everything interactive on the page: the open windows, the terminal,
+ * the chat and the easter eggs. The desktop itself is rendered as children.
  */
-export default function Playground({ data, children }: PlaygroundProps) {
-  const [terminalOpen, setTerminalOpen] = useState(false);
-  const [chat, setChat] = useState<{ open: boolean; draft: string }>({ open: false, draft: "" });
+export default function Playground({ children }: { children: React.ReactNode }) {
+  const [windows, setWindows] = useState<Windows>(initialWindows);
+  const [chatDraft, setChatDraft] = useState("");
   const [flights, setFlights] = useState<number[]>([]);
   const [cruise, setCruise] = useState(false);
   const [crashing, setCrashing] = useState(false);
-  const [accent, setAccentState] = useState<Accent>("ember");
-  const [section, setSection] = useState<Section>("now");
+  const [accent, setAccentState] = useState<Accent>("arch");
   const cruiseRef = useRef(false);
 
-  const openTerminal = useCallback((via: "keyboard" | "button") => {
-    setTerminalOpen(true);
-    track("terminal_opened", { via });
+  const focused = useMemo(() => {
+    const open = APPS.filter((app) => windows[app].open);
+    if (open.length === 0) return null;
+    return open.reduce((top, app) => (windows[app].z > windows[top].z ? app : top));
+  }, [windows]);
+
+  const focusApp = useCallback((app: AppId) => {
+    setWindows((current) => {
+      const top = Math.max(...APPS.map((id) => current[id].z));
+      if (current[app].z === top && current[app].open) return current;
+      return { ...current, [app]: { ...current[app], open: true, z: top + 1 } };
+    });
   }, []);
 
-  const closeTerminal = useCallback(() => setTerminalOpen(false), []);
+  const openApp = useCallback((app: AppId) => focusApp(app), [focusApp]);
 
-  const openChat = useCallback((via: "button" | "terminal", draft = "") => {
-    setTerminalOpen(false);
-    setChat({ open: true, draft });
-    track("chat_opened", { via });
+  const closeApp = useCallback((app: AppId) => {
+    setWindows((current) => ({ ...current, [app]: { ...current[app], open: false, maximized: false } }));
   }, []);
+
+  const moveWindow = useCallback((app: AppId, position: { x: number; y: number }) => {
+    setWindows((current) => ({ ...current, [app]: { ...current[app], position } }));
+  }, []);
+
+  const toggleMaximize = useCallback((app: AppId) => {
+    setWindows((current) => ({ ...current, [app]: { ...current[app], maximized: !current[app].maximized } }));
+  }, []);
+
+  const openTerminal = useCallback(
+    (via: "keyboard" | "button") => {
+      openApp("terminal");
+      track("terminal_opened", { via });
+    },
+    [openApp],
+  );
+
+  const closeTerminal = useCallback(() => closeApp("terminal"), [closeApp]);
+
+  const openChat = useCallback(
+    (via: "button" | "terminal", draft = "") => {
+      setChatDraft(draft);
+      openApp("messages");
+      track("chat_opened", { via });
+    },
+    [openApp],
+  );
 
   const launchDrone = useCallback(() => {
     setFlights((current) => [...current, Date.now()]);
@@ -79,47 +114,64 @@ export default function Playground({ data, children }: PlaygroundProps) {
   }, []);
 
   const crash = useCallback(() => {
-    setTerminalOpen(false);
     setCrashing(true);
-    track("easter_egg_found", { egg: "rm-rf" });
+    track("easter_egg_found", { egg: "shutdown" });
   }, []);
 
   const setAccent = useCallback((next: Accent) => {
     setAccentState(next);
-    if (next === "ember") delete document.documentElement.dataset.accent;
-    else document.documentElement.dataset.accent = next;
+    document.documentElement.style.setProperty("--accent", ACCENTS[next]);
     track("easter_egg_found", { egg: `theme-${next}` });
   }, []);
 
   const actions = useMemo<PlaygroundActions>(
     () => ({
+      windows,
+      focused,
+      openApp,
+      closeApp,
+      focusApp,
+      moveWindow,
+      toggleMaximize,
       openTerminal,
       closeTerminal,
       openChat,
+      chatDraft,
       launchDrone,
       toggleCruise,
+      cruise,
       crash,
       setAccent,
       accent,
-      section,
-      showSection: setSection,
     }),
-    [openTerminal, closeTerminal, openChat, launchDrone, toggleCruise, crash, setAccent, accent, section],
+    [
+      windows,
+      focused,
+      openApp,
+      closeApp,
+      focusApp,
+      moveWindow,
+      toggleMaximize,
+      openTerminal,
+      closeTerminal,
+      openChat,
+      chatDraft,
+      launchDrone,
+      toggleCruise,
+      cruise,
+      crash,
+      setAccent,
+      accent,
+    ],
   );
 
-  useTerminalShortcut(terminalOpen || chat.open, openTerminal);
+  useTerminalShortcut(openTerminal);
   useKonamiCode(launchDrone);
   useConsoleGreeting();
 
   return (
     <PlaygroundContext.Provider value={actions}>
       {children}
-      <Terminal open={terminalOpen} data={data} />
-      <ChatPanel
-        open={chat.open}
-        draft={chat.draft}
-        onClose={() => setChat({ open: false, draft: "" })}
-      />
       {flights.map((id) => (
         <Drone key={id} onDone={() => setFlights((current) => current.filter((f) => f !== id))} />
       ))}
@@ -129,7 +181,7 @@ export default function Playground({ data, children }: PlaygroundProps) {
   );
 }
 
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||
@@ -139,10 +191,10 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-function useTerminalShortcut(busy: boolean, openTerminal: (via: "keyboard") => void) {
+function useTerminalShortcut(openTerminal: (via: "keyboard") => void) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (busy || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target)) return;
       if (!TERMINAL_KEYS.has(event.key)) return;
       event.preventDefault();
@@ -150,7 +202,7 @@ function useTerminalShortcut(busy: boolean, openTerminal: (via: "keyboard") => v
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, openTerminal]);
+  }, [openTerminal]);
 }
 
 function useKonamiCode(onMatch: () => void) {
@@ -178,7 +230,7 @@ function useConsoleGreeting() {
   useEffect(() => {
     console.log(
       "%c romori.dev %c\n\nHello, fellow developer 👋\nSince you're in here: press ` (or §) on the page to open a terminal.\nTry `sudo hire robin`.",
-      "background:#ff7a45;color:#0c0c0d;font-weight:600;padding:2px 6px;border-radius:3px",
+      "background:#1793d1;color:#fff;font-weight:600;padding:2px 6px;border-radius:3px",
       "color:inherit",
     );
   }, []);

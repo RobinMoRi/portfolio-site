@@ -500,15 +500,6 @@ interface HomeDocumentData {
   headline: prismic.KeyTextField;
 
   /**
-   * Intro field in *Home*
-   *
-   * - **Field Type**: Rich Text
-   * - **API ID Path**: home.intro
-   * - **Tab**: Main
-   */
-  intro: prismic.RichTextField;
-
-  /**
    * Location field in *Home*
    *
    * - **Field Type**: Text

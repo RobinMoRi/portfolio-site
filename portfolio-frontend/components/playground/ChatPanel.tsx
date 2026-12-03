@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { track } from "@/lib/analytics";
 import {
@@ -12,24 +12,15 @@ import {
   type DiscordMessage,
 } from "@/lib/api/discord";
 
-import { Close } from "../Icons";
-
 // Same storage key as the old site, so visitors keep their conversation.
 const THREAD_KEY = "thread_id";
 const POLL_MS = 5000;
 
-type ChatPanelProps = {
-  open: boolean;
-  draft: string;
-  onClose: () => void;
-};
-
 /**
- * A side panel for messaging Robin. Messages go to a Discord thread, and
- * Robin's replies there show up here.
+ * The contents of the Messages window. Messages go to a Discord thread, and
+ * Robin's replies there show up here. It polls only while the window is open.
  */
-export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+export default function ChatPanel({ draft }: { draft: string }) {
   // The thread lives in localStorage, so a visitor can pick up a conversation
   // from an earlier visit. The server always renders the "new message" form.
   const threadId = useSyncExternalStore(subscribeToThread, readThreadId, () => "");
@@ -37,13 +28,6 @@ export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
   const [messages, setMessages] = useState<DiscordMessage[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   const refresh = useCallback(async (id: string) => {
     try {
@@ -53,9 +37,9 @@ export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
     }
   }, []);
 
-  // While the panel is open, load the conversation and check for replies.
+  // Load the conversation and check for replies.
   useEffect(() => {
-    if (!open || !threadId) return;
+    if (!threadId) return;
     const poll = () => void refresh(threadId);
     const first = window.setTimeout(poll, 0);
     const timer = window.setInterval(poll, POLL_MS);
@@ -64,7 +48,7 @@ export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
-  }, [open, threadId, loginId, refresh]);
+  }, [threadId, loginId, refresh]);
 
   function rememberThread(id: string) {
     saveThreadId(id);
@@ -89,37 +73,12 @@ export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="chat-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md border-0 border-l border-line bg-surface p-0 text-fg open:flex open:flex-col"
-    >
-      <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
-        <div>
-          <h2 id="chat-title" className="font-medium">
-            Message Robin
-          </h2>
-          <p className="mt-1 text-sm text-muted">It goes straight to Robin on Discord, and replies show up here.</p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="rounded p-1 text-muted transition-colors hover:text-fg"
-        >
-          <Close />
-        </button>
-      </header>
+    <div className="flex h-full flex-col">
+      <p className="border-b border-line px-5 py-3 text-sm text-muted">
+        It goes straight to Robin on Discord, and replies show up here.
+      </p>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="flex-1 overflow-y-auto px-5 py-4">
         {threadId ? (
           <Conversation
             messages={messages}
@@ -161,7 +120,7 @@ export default function ChatPanel({ open, draft, onClose }: ChatPanelProps) {
           </p>
         )}
       </div>
-    </dialog>
+    </div>
   );
 }
 
@@ -255,7 +214,7 @@ function Conversation({ messages, loginId, loading, onSend, onLeave }: Conversat
   return (
     <div className="flex h-full flex-col">
       {loginId && (
-        <div className="mb-5 rounded-lg border border-line p-3 text-sm">
+        <div className="mb-5 rounded-xl bg-card p-3 text-sm">
           <p className="text-muted">Save your login ID to continue on another device:</p>
           <div className="mt-1 flex items-center justify-between gap-3">
             <code className="font-mono text-fg">{loginId}</code>
@@ -280,7 +239,7 @@ function Conversation({ messages, loginId, loading, onSend, onLeave }: Conversat
             <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
               <span
                 className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                  fromVisitor ? "bg-accent text-bg" : "bg-line text-fg"
+                  fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
                 }`}
               >
                 {item.content}
@@ -326,7 +285,7 @@ function Conversation({ messages, loginId, loading, onSend, onLeave }: Conversat
 // ── Small pieces ───────────────────────────────────────────────────────
 
 const inputClass =
-  "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg placeholder:text-faint focus:border-faint focus:outline-none";
+  "w-full rounded-md bg-white/[0.08] px-3 py-1.5 text-sm text-fg placeholder:text-faint outline-none focus:outline-2 focus:outline-accent/60";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -357,7 +316,7 @@ function SubmitButton({ loading, children }: { loading: boolean; children: React
     <button
       type="submit"
       disabled={loading}
-      className="rounded-lg bg-fg px-4 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
+      className="rounded-md bg-accent px-4 py-1.5 text-sm font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-50"
     >
       {loading ? "Sending…" : children}
     </button>

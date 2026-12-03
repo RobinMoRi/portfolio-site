@@ -18,7 +18,6 @@ export type TerminalCommand = {
 export type HomeContent = {
   name: string;
   headline: string;
-  intro: prismic.RichTextField;
   location: string;
   /** Null until an avatar is uploaded to the Home document. */
   avatar: prismic.FilledImageFieldImage | null;
@@ -55,6 +54,12 @@ export type Project = {
 
 export type SiteContent = {
   home: HomeContent;
+  /** Slices of the AboutMe page: the about text. */
+  about: prismic.Content.AboutmeDocumentDataSlicesSlice[];
+  /** The same text as plain paragraphs, for the terminal. */
+  aboutText: string[];
+  /** Slices of the footercontent page: how the site is built. */
+  colophon: prismic.Content.FootercontentDocumentDataSlicesSlice[];
   work: Experience[];
   education: Experience[];
   projects: Project[];
@@ -64,11 +69,14 @@ export type SiteContent = {
 export async function getSiteContent(): Promise<SiteContent> {
   const client = createClient();
 
-  const [home, experiences, projects] = await Promise.all([
+  const [home, about, colophon, experiences, projects] = await Promise.all([
     getHome(client),
+    getSingleOrNull(() => client.getSingle("aboutme")),
+    getSingleOrNull(() => client.getSingle("footercontent")),
     client.getAllByType("reusableexperience"),
     client.getAllByType("sideproject"),
   ]);
+  const aboutSlices = about?.data.slices ?? [];
 
   const mappedExperiences = experiences.map(toExperience).sort(byMostRecent);
   const work = mappedExperiences.filter((item) => item.kind === "work");
@@ -83,10 +91,23 @@ export async function getSiteContent(): Promise<SiteContent> {
       headline,
       meta: { ...home.meta, description: home.meta.description || headline },
     },
+    about: aboutSlices,
+    aboutText: aboutSlices.flatMap((slice) => toLines(slice.primary.textblock)).filter(Boolean),
+    colophon: colophon?.data.slices ?? [],
     work,
     education: mappedExperiences.filter((item) => item.kind === "education"),
     projects: projects.map(toProject).sort(byMostRecent),
   };
+}
+
+/** A single document that may not be published yet. */
+async function getSingleOrNull<T>(fetchDocument: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fetchDocument();
+  } catch (error) {
+    if (error instanceof prismic.NotFoundError) return null;
+    throw error;
+  }
 }
 
 /**
@@ -113,7 +134,6 @@ async function getHome(
   return {
     name: data.name || DEFAULT_HOME.name,
     headline: data.headline || DEFAULT_HOME.headline,
-    intro: prismic.isFilled.richText(data.intro) ? data.intro : DEFAULT_HOME.intro,
     location: data.location || DEFAULT_HOME.location,
     avatar: prismic.isFilled.image(data.avatar) ? data.avatar : DEFAULT_HOME.avatar,
     email: data.email || DEFAULT_HOME.email,
