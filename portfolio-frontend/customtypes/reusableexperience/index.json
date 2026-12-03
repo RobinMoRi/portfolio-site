@@ -80,6 +80,40 @@
           "label": "location"
         }
       }
+    },
+    "CV": {
+      "cv_title": {
+        "type": "Text",
+        "config": {
+          "label": "CV title",
+          "placeholder": "Formal title, e.g. Automation Engineer, Advanced Analytics & Intelligent Automation. Empty: the title"
+        }
+      },
+      "cv_location": {
+        "type": "Text",
+        "config": {
+          "label": "CV location",
+          "placeholder": "Stockholm, Sweden"
+        }
+      },
+      "cv_description": {
+        "type": "StructuredText",
+        "config": {
+          "label": "CV description",
+          "placeholder": "Formal bullet points for the CV. Empty: the description",
+          "allowTargetBlank": true,
+          "multi": "paragraph,strong,em,hyperlink,list-item"
+        }
+      },
+      "cv_hide": {
+        "type": "Boolean",
+        "config": {
+          "label": "Hide from CV",
+          "default_value": false,
+          "placeholder_true": "Hidden from the CV",
+          "placeholder_false": "Shown on the CV"
+        }
+      }
     }
   }
 }

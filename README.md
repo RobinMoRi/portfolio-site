@@ -26,6 +26,24 @@ See [portfolio-frontend/README.md](portfolio-frontend/README.md) for how to upda
 - Hosted at Digital Ocean, DNS at Cloudflare
 - Caddy as ingress, with automatic HTTPS
 
+## CV
+
+The API generates the CV as a PDF from the content in Prismic, at `/api/v1/cv.pdf`. "Download CV" on the site and the terminal's `cv` command link there.
+
+- **Content:** jobs, degrees and projects are shared with the site. Each has a **CV** tab in Prismic for formal wording, which falls back to the site text. What only the CV has, such as the summary and the skills table, is in the `cv` document.
+- **Layout:** `api/cv/template/cv.typ`, a [Typst](https://typst.app) redrawing of the Awesome-CV LaTeX template. Typst comes as a Python package, so the API needs nothing else installed. The fonts are bundled in `api/cv/fonts`.
+- **Updates:** the API checks Prismic once a minute and rebuilds the PDF after a publish.
+- **Length:** two pages if possible, three at most. Preview the CV and check its length with:
+
+  ```sh
+  cd api
+  uv run --no-project --python 3.11 --with-requirements requirements.txt python -m cv build --out cv.pdf
+  ```
+
+  Add `--ref <ref>` and set `PRISMIC_ACCESS_TOKEN` to preview a release before publishing it.
+
+Agents: see `.claude/skills/prismic-content`.
+
 ## Analytics (PostHog)
 
 Both the site and the API send to the same PostHog project in the EU cloud. Neither sets cookies or keeps personal profiles.

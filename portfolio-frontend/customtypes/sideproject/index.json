@@ -68,6 +68,54 @@
           "placeholder": ""
         }
       }
+    },
+    "CV": {
+      "cv_show": {
+        "type": "Boolean",
+        "config": {
+          "label": "Show on CV",
+          "default_value": false,
+          "placeholder_true": "Shown on the CV",
+          "placeholder_false": "Not on the CV"
+        }
+      },
+      "cv_org": {
+        "type": "Text",
+        "config": {
+          "label": "CV organisation",
+          "placeholder": "Who it was for, e.g. Antler. Empty: the title"
+        }
+      },
+      "cv_title": {
+        "type": "Text",
+        "config": {
+          "label": "CV role",
+          "placeholder": "Your role, e.g. CTO, Fullstack Developer"
+        }
+      },
+      "cv_location": {
+        "type": "Text",
+        "config": {
+          "label": "CV location",
+          "placeholder": "Stockholm, Sweden"
+        }
+      },
+      "cv_description": {
+        "type": "StructuredText",
+        "config": {
+          "label": "CV description",
+          "placeholder": "Formal bullet points for the CV. Empty: the description",
+          "allowTargetBlank": true,
+          "multi": "paragraph,strong,em,hyperlink,list-item"
+        }
+      },
+      "cv_skills": {
+        "type": "Text",
+        "config": {
+          "label": "CV skills",
+          "placeholder": "Comma-separated, e.g. TypeScript, Mapbox, Node.js"
+        }
+      }
     }
   }
 }

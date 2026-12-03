@@ -2,6 +2,7 @@ import * as prismic from "@prismicio/client";
 
 import { createClient } from "@/prismicio";
 
+import { paths } from "./api/api";
 import { DEFAULT_HOME } from "./defaults";
 import { lookUpPlaces, placeKey, type GeoPoint } from "./place";
 
@@ -144,7 +145,9 @@ async function getHome(
     location: data.location || DEFAULT_HOME.location,
     avatar: prismic.isFilled.image(data.avatar) ? data.avatar : DEFAULT_HOME.avatar,
     email: data.email || DEFAULT_HOME.email,
-    cvUrl: prismic.asLink(data.cv) ?? DEFAULT_HOME.cvUrl,
+    // Generated from the content in Prismic by the API. The PDF uploaded to
+    // Home's CV field is no longer used.
+    cvUrl: paths.cv,
     links: links.length > 0 ? links : DEFAULT_HOME.links,
     terminal: {
       greeting: prismic.isFilled.richText(data.terminal_greeting)
