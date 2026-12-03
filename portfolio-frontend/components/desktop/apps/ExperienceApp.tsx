@@ -7,6 +7,7 @@ import type { Experience } from "@/lib/content";
 import { formatPeriod } from "@/lib/format";
 
 import Window, { BackIcon, HeaderButton } from "../Window";
+import MiniMap from "./MiniMap";
 
 type ExperienceAppProps = { work: Experience[]; education: Experience[] };
 
@@ -52,6 +53,7 @@ export default function ExperienceApp({ work, education }: ExperienceAppProps) {
             <p className="text-xs text-muted">{formatPeriod(selected.start, selected.end)}</p>
             <h1 className="mt-1 text-xl font-bold">{selected.title}</h1>
             <p className="text-sm text-muted">{selected.org}</p>
+            {selected.location && <MiniMap key={selected.id} {...selected.location} org={selected.org} />}
             <div className="prose-text mt-4 text-[15px] leading-relaxed">
               <PrismicRichText field={selected.description} />
             </div>

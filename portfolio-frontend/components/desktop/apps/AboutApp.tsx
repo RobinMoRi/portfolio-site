@@ -10,6 +10,7 @@ import { components } from "@/slices";
 
 import { usePlayground } from "../../playground/Playground";
 import { BoxedList, BoxedRow, Chevron, ExternalArrow } from "../Boxed";
+import { ChatIcon, DownloadIcon, LinkIcon, MailIcon } from "../SymbolicIcons";
 import Window from "../Window";
 
 /** Who Robin is: the AboutMe page from Prismic, the current job and contact details. */
@@ -64,6 +65,7 @@ export default function AboutApp({ content }: { content: SiteContent }) {
           <BoxedList label="Contact">
             {home.email && (
               <BoxedRow
+                prefix={<MailIcon />}
                 title="Email"
                 subtitle={home.email}
                 suffix={
@@ -78,13 +80,21 @@ export default function AboutApp({ content }: { content: SiteContent }) {
               />
             )}
             <BoxedRow
+              prefix={<ChatIcon />}
               title="Send a message"
               subtitle="Goes straight to Robin on Discord"
               suffix={<Chevron />}
               onClick={() => openChat("button")}
             />
             {home.links.map((link) => (
-              <BoxedRow key={link.url} title={link.label} subtitle={link.url.replace(/^https?:\/\/(www\.)?/, "")} suffix={<ExternalArrow />} href={link.url} />
+              <BoxedRow
+                key={link.url}
+                prefix={<LinkIcon url={link.url} />}
+                title={link.label}
+                subtitle={link.url.replace(/^https?:\/\/(www\.)?/, "")}
+                suffix={<ExternalArrow />}
+                href={link.url}
+              />
             ))}
             {home.cvUrl && (
               <li>
@@ -95,6 +105,7 @@ export default function AboutApp({ content }: { content: SiteContent }) {
                   onClick={() => track("cv_downloaded", { via: "link" })}
                   className="flex min-h-[50px] items-center gap-3 px-3.5 py-2 text-sm transition-colors hover:bg-white/5"
                 >
+                  <DownloadIcon className="text-fg/80" />
                   <span className="flex-1">Download CV</span>
                   <ExternalArrow />
                 </a>

@@ -78,6 +78,33 @@ body {
 .prose-text strong {
   font-weight: 700;
 }
+/* Bullet lists in Prismic rich text. Tailwind removes list markers by default. */
+.prose-text ul,
+.prose-text ol {
+  margin-top: 0.6em;
+  padding-left: 1.25em;
+}
+.prose-text ul {
+  list-style: disc;
+}
+.prose-text ol {
+  list-style: decimal;
+}
+.prose-text li + li {
+  margin-top: 0.3em;
+}
+.prose-text li::marker {
+  color: var(--muted);
+}
+.prose-text :is(ul, ol) + p {
+  margin-top: 0.9em;
+}
+
+/* Map tiles on the experience cards: OpenStreetMap's light tiles, inverted
+   to dark and tinted toward the wallpaper's night blue. */
+.map-tiles {
+  filter: grayscale(1) invert(1) sepia(0.4) hue-rotate(185deg) saturate(2.2) brightness(0.7) contrast(1.25);
+}
 
 /* ── Wallpaper ─────────────────────────────────────────────────────────
    Dark night sky with layered peaks tinted by the accent colour. */
