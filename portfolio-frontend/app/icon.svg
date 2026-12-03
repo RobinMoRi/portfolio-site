@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- "r." on a dark tile, like the "robin." on the wallpaper. -->
+  <rect width="64" height="64" rx="14" fill="#1e1e1e"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+  <path d="M19 47V22" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M19 33c0-7.5 5-11 13.5-11" stroke="#ffffff" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="44" cy="43" r="5.5" fill="#1793d1"/>
+</svg>
