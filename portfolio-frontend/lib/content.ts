@@ -117,6 +117,11 @@ async function getSingleOrNull<T>(fetchDocument: () => Promise<T>): Promise<T | 
   }
 }
 
+/** Only the Home document's details, for pages that need nothing else, such as the link preview image. */
+export async function getHomeContent(): Promise<HomeContent> {
+  return getHome(createClient());
+}
+
 /**
  * The site-wide details from the Home document. A field left empty, or a
  * missing document, falls back to lib/defaults.ts, which leaves personal
