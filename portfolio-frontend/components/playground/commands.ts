@@ -42,6 +42,8 @@ export type CommandContext = {
   clear: () => void;
   /** Switches the terminal to the chat program (`msg`) until the visitor quits it. */
   startChat: (start: ChatStart) => void;
+  /** Switches the terminal to vim until the visitor gets out with :q. */
+  startVim: (file?: string) => void;
 };
 
 type Command = {
@@ -313,22 +315,19 @@ const COMMANDS: Record<string, Command> = {
   vim: {
     description: "",
     hidden: true,
-    run: (_args, { print }) => {
-      print.text("~");
-      print.text("~                 VIM - Vi IMproved");
-      print.text("~");
-      print.text("~        You are now stuck in vim. Type :q to escape.");
-      print.text("~");
-    },
+    run: (args, { startVim }) => startVim(args[0]),
+  },
+
+  vi: {
+    description: "",
+    hidden: true,
+    run: (args, { startVim }) => startVim(args[0]),
   },
 
   ":q": {
     description: "",
     hidden: true,
-    run: (_args, { print }) => {
-      print.accent("You escaped vim. Not everyone does.");
-      track("easter_egg_found", { egg: "vim" });
-    },
+    run: (_args, { print }) => print.muted("You're not in vim. The reflex is strong, though."),
   },
 
   cd: {

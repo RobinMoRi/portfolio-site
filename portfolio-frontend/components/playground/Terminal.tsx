@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics";
+
 import { complete, runCommand, type CommandContext, type Line, type LineKind, type Printer } from "./commands";
 import { keepFocusUnlessSelecting } from "./focus";
 import IrcChat, { type ChatStart } from "./IrcChat";
 import { usePlayground } from "./Playground";
 import type { TerminalData } from "./types";
+import Vim from "./Vim";
 
 const PROMPT = "visitor@romori:~$";
 
@@ -45,6 +48,8 @@ export default function Terminal({ data, focused }: TerminalProps) {
   const [busy, setBusy] = useState(false);
   // While set, the chat program runs instead of the shell.
   const [chat, setChat] = useState<ChatStart | null>(null);
+  // While set, vim runs instead of the shell: { file } from `vim <file>`.
+  const [vim, setVim] = useState<{ file?: string } | null>(null);
 
   const append = useCallback((kind: LineKind, text: string, href?: string) => {
     setLines((current) => [...current, { id: nextId.current++, kind, text, href }]);
@@ -67,15 +72,21 @@ export default function Terminal({ data, focused }: TerminalProps) {
     append("muted", "Left #robin. Replies wait for you there: type `msg` to go back.");
   }
 
-  // Focus the input when the window comes to the front, and back in the shell after the chat.
+  function quitVim(discarded: boolean) {
+    setVim(null);
+    track("easter_egg_found", { egg: "vim" });
+    append("accent", discarded ? "Changes discarded, but you escaped vim. Not everyone does." : "You escaped vim. Not everyone does.");
+  }
+
+  // Focus the input when the window comes to the front, and back in the shell after the chat or vim.
   useEffect(() => {
-    if (focused && !chat) inputRef.current?.focus();
-  }, [focused, chat]);
+    if (focused && !chat && !vim) inputRef.current?.focus();
+  }, [focused, chat, vim]);
 
   // Keep the newest line in view.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [lines, chat]);
+  }, [lines, chat, vim]);
 
   async function submit() {
     const line = input.trim();
@@ -94,6 +105,7 @@ export default function Terminal({ data, focused }: TerminalProps) {
       history: nextHistory,
       clear: () => setLines([]),
       startChat: setChat,
+      startVim: (file) => setVim({ file }),
     };
 
     setBusy(true);
@@ -159,6 +171,7 @@ export default function Terminal({ data, focused }: TerminalProps) {
   }
 
   if (chat) return <IrcChat start={chat} email={data.email} onQuit={quitChat} />;
+  if (vim) return <Vim file={vim.file} focused={focused} onQuit={quitVim} />;
 
   return (
     <div
