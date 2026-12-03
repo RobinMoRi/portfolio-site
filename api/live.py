@@ -2,12 +2,15 @@
 Pushes new chat messages to the visitors who have that conversation open,
 with Server-Sent Events. gateway.py feeds it the messages from Discord.
 
-The browser gets three kinds of events:
+The browser gets four kinds of events:
 - status: {"live": true|false}, whether messages are being pushed right now.
   While false, the browser falls back to polling.
 - message: a new message, in the same shape as GET /thread/messages.
 - resync: the push connection to Discord was down for a while; fetch the
   conversation again, since messages may have been missed.
+- typing: Robin is typing a reply. Discord repeats it about every 8 seconds
+  while he types, so the browser shows it for TYPING_SECONDS after the last
+  one, or until his message arrives.
 
 Subscribers are kept in memory, so this assumes a single API process.
 """
@@ -24,6 +27,8 @@ from typing import Any
 KEEPALIVE_SECONDS = 25
 # A client that stops reading misses events beyond this; it resyncs on reconnect.
 QUEUE_SIZE = 100
+# How long the browser shows "typing" after Discord's last typing event.
+TYPING_SECONDS = 10
 
 _subscribers: dict[str, set[asyncio.Queue]] = {}
 _live = False
@@ -58,6 +63,16 @@ def publish_message(message: dict[str, Any]) -> None:
     payload = public_message(message)
     for queue in queues:
         _put(queue, ("message", payload))
+
+
+def publish_typing(event: dict[str, Any]) -> None:
+    """Called by the gateway when someone starts typing in a channel."""
+    queues = _subscribers.get(str(event.get("channel_id")))
+    if not queues:
+        return
+    # Only that someone is typing; not who, so no Discord IDs reach the browser.
+    for queue in queues:
+        _put(queue, ("typing", {"seconds": TYPING_SECONDS}))
 
 
 def public_message(message: dict[str, Any]) -> dict[str, Any]:

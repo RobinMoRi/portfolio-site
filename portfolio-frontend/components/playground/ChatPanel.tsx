@@ -39,6 +39,13 @@ export default function ChatPanel({ draft }: { draft: string }) {
   const [messages, setMessages] = useState<DiscordMessage[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // When Robin's "typing" indicator should disappear (ms since epoch), or 0.
+  const [typingUntil, setTypingUntil] = useState(0);
+  // The last time Robin was active in the conversation (typed or replied), for "Seen".
+  const [robinActiveAt, setRobinActiveAt] = useState(0);
+  // The visitor's messages on their way to Discord, shown before Discord has them.
+  const [pending, setPending] = useState<Pending[]>([]);
+  const nextKey = useRef(0);
 
   const refresh = useCallback(async (id: string) => {
     try {
@@ -69,11 +76,50 @@ export default function ChatPanel({ draft }: { draft: string }) {
     const stop = watchThread(threadId, {
       refresh: () => void refresh(threadId),
       onMessage: (message) => {
-        if (readThreadId() === threadId) setMessages((current) => withMessage(current, message));
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withMessage(current, message));
+        // His reply is here, so he's done typing.
+        if (!isFromVisitor(message)) setTypingUntil(0);
+      },
+      onTyping: (seconds) => {
+        setTypingUntil(Date.now() + seconds * 1000);
+        setRobinActiveAt(Date.now());
       },
     });
-    return stop;
+    return () => {
+      stop();
+      setTypingUntil(0);
+      setRobinActiveAt(0);
+      setPending([]);
+    };
   }, [threadId, refresh]);
+
+  // A pending message is done once Discord has it: it's then in `messages`.
+  const unconfirmed = pending.filter((line) => line.status === "failed" || !arrived(line, messages));
+
+  async function send(id: string, content: string) {
+    const key = nextKey.current++;
+    setError("");
+    setPending((current) => [...current, { key, content, status: "sending", createdAt: Date.now() }]);
+    try {
+      await sendMessage(id, content);
+      track("chat_message_sent", {});
+      setPending((current) => current.map((line) => (line.key === key ? { ...line, status: "sent" } : line)));
+      // With live updates the message also arrives through the stream; this covers polling.
+      await refresh(id);
+    } catch (error) {
+      reportError(error, "chat_send");
+      setPending((current) => current.map((line) => (line.key === key ? { ...line, status: "failed" } : line)));
+      setError("Couldn't send that. Try again, or send an email instead.");
+    }
+  }
+
+  // Hide the typing indicator when it runs out.
+  useEffect(() => {
+    if (!typingUntil) return;
+    const timer = window.setTimeout(() => setTypingUntil(0), Math.max(0, typingUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [typingUntil]);
 
   // Separate from the effect above, so getting the login ID doesn't reopen the stream.
   useEffect(() => {
@@ -112,16 +158,12 @@ export default function ChatPanel({ draft }: { draft: string }) {
       {threadId ? (
         <Conversation
           messages={messages}
+          pending={unconfirmed}
+          typing={typingUntil > 0}
+          robinActiveAt={robinActiveAt}
           loginId={loginId}
-          loading={loading}
           error={error}
-          onSend={(message) =>
-            run(async () => {
-              await sendMessage(threadId, message);
-              track("chat_message_sent", {});
-              await refresh(threadId);
-            })
-          }
+          onSend={(message) => void send(threadId, message)}
           onLeave={leave}
         />
       ) : (
@@ -230,24 +272,51 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
 
 // ── Ongoing conversation ───────────────────────────────────────────────
 
+type Pending = { key: number; content: string; status: "sending" | "sent" | "failed"; createdAt: number };
+
+/** Whether Discord has this pending message yet. */
+function arrived(line: Pending, messages: DiscordMessage[]) {
+  return messages.some(
+    (message) =>
+      isFromVisitor(message) &&
+      message.content === line.content &&
+      // Allows for clock differences, without matching an older message with the same text.
+      Date.parse(message.timestamp) >= line.createdAt - 60_000,
+  );
+}
+
 type ConversationProps = {
   messages: DiscordMessage[];
+  pending: Pending[];
+  /** Robin is typing a reply. */
+  typing: boolean;
+  /** When Robin last typed or replied, in ms since epoch. */
+  robinActiveAt: number;
   loginId: string;
-  loading: boolean;
   error: string;
   onSend: (message: string) => void;
   onLeave: () => void;
 };
 
-function Conversation({ messages, loginId, loading, error, onSend, onLeave }: ConversationProps) {
+function Conversation({ messages, pending, typing, robinActiveAt, loginId, error, onSend, onLeave }: ConversationProps) {
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const list = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view.
+  // Keep the newest message, or the typing dots, in view.
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages.length]);
+  }, [messages.length, pending.length, typing]);
+
+  // Receipts go on the visitor's newest message only, like most chat apps.
+  const lastVisitorId = pending.length === 0 ? messages.findLast(isFromVisitor)?.id : undefined;
+  // Discord doesn't tell bots when a message is read, so "Seen" means Robin
+  // typed or replied after it was sent.
+  const receiptFor = (item: DiscordMessage): ReceiptKind => {
+    const sentAt = Date.parse(item.timestamp);
+    const repliedAfter = messages.some((other) => !isFromVisitor(other) && Date.parse(other.timestamp) > sentAt);
+    return repliedAfter || robinActiveAt > sentAt ? "seen" : "delivered";
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -282,12 +351,37 @@ function Conversation({ messages, loginId, loading, error, onSend, onLeave }: Co
                 >
                   {item.content}
                 </span>
-                <span className="mt-1 font-mono text-[11px] text-faint">
+                <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
                   {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
+                  {item.id === lastVisitorId && <Receipt kind={receiptFor(item)} />}
                 </span>
               </li>
             );
           })}
+          {pending.map((line) => (
+            <li key={`pending-${line.key}`} className="flex flex-col items-end">
+              <span
+                className={`max-w-[85%] rounded-2xl bg-accent px-3.5 py-2 text-sm leading-relaxed text-white ${
+                  line.status === "sending" ? "opacity-70" : ""
+                }`}
+              >
+                {line.content}
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+                You · now
+                <Receipt kind={line.status} />
+              </span>
+            </li>
+          ))}
+          {typing && (
+            <li className="flex items-start">
+              <span className="flex items-center gap-1 rounded-2xl bg-card px-3.5 py-3" role="status" aria-label="Robin is typing">
+                {[0, 1, 2].map((dot) => (
+                  <span key={dot} className="typing-dot size-1.5 rounded-full bg-muted" style={{ animationDelay: `${dot * 0.16}s` }} />
+                ))}
+              </span>
+            </li>
+          )}
         </ol>
       </div>
 
@@ -313,7 +407,7 @@ function Conversation({ messages, loginId, loading, error, onSend, onLeave }: Co
             placeholder="Write a message"
             className={`${inputClass} flex-1`}
           />
-          <SubmitButton loading={loading}>Send</SubmitButton>
+          <SubmitButton loading={false}>Send</SubmitButton>
         </form>
 
         <button type="button" onClick={onLeave} className="self-start text-xs text-faint hover:text-muted">
@@ -374,3 +468,44 @@ function SubmitButton({ loading, children }: { loading: boolean; children: React
   );
 }
 
+
+// ── Message receipts ───────────────────────────────────────────────────
+
+type ReceiptKind = "sending" | "sent" | "failed" | "delivered" | "seen";
+
+const RECEIPT_LABELS: Record<ReceiptKind, string> = {
+  sending: "Sending",
+  sent: "Sent",
+  failed: "Not sent",
+  delivered: "Delivered",
+  seen: "Seen",
+};
+
+/**
+ * Sending: on its way. Sent: Discord accepted it. Delivered: it came back
+ * from Discord, so it's in Robin's thread. Seen: Robin typed or replied after it.
+ */
+function Receipt({ kind }: { kind: ReceiptKind }) {
+  const label = RECEIPT_LABELS[kind];
+  if (kind === "failed") return <span className="text-red-400">{label}</span>;
+  return (
+    <span className={`flex items-center gap-1 ${kind === "seen" ? "text-accent" : ""}`}>
+      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+        {kind === "sending" ? (
+          <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M8 5v3l2 1.5" />
+          </g>
+        ) : kind === "sent" ? (
+          <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m1 8.5 3 3 6-7" />
+            <path d="m7.5 11 .5.5 6-7" />
+          </g>
+        )}
+      </svg>
+      {label}
+    </span>
+  );
+}

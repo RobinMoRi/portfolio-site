@@ -30,8 +30,9 @@ log = logging.getLogger(__name__)
 
 GATEWAY_URL = os.getenv("DISCORD_GATEWAY_URL", "wss://gateway.discord.gg/?v=10&encoding=json")
 
-# Messages in the server (GUILD_MESSAGES), with their text (MESSAGE_CONTENT).
-INTENTS = (1 << 9) | (1 << 15)
+# Messages in the server (GUILD_MESSAGES), with their text (MESSAGE_CONTENT),
+# and who is typing (GUILD_MESSAGE_TYPING).
+INTENTS = (1 << 9) | (1 << 11) | (1 << 15)
 
 # Close codes where reconnecting can't help, such as a wrong token (4004) or
 # the Message Content intent not being turned on (4014).
@@ -130,6 +131,8 @@ def _dispatch(kind: str | None, data: dict[str, Any]) -> None:
         live.set_live(True)
     elif kind == "MESSAGE_CREATE":
         live.publish_message(data)
+    elif kind == "TYPING_START":
+        live.publish_typing(data)
 
 
 async def _send(ws: ClientConnection, op: int, data: Any) -> None:
