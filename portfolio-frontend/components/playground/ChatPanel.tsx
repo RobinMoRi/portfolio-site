@@ -13,6 +13,9 @@ import {
 } from "@/lib/api/discord";
 import {
   isFromVisitor,
+  MESSAGE_MAX,
+  MESSAGE_MIN,
+  NAME_MIN,
   readThreadId,
   saveThreadId,
   sortByTime,
@@ -168,7 +171,7 @@ function Start({ draft, loading, onStart, onLogin }: StartProps) {
           }}
         >
           <Field label="Name">
-            <input name="name" required minLength={2} autoComplete="name" className={inputClass} />
+            <input name="name" required minLength={NAME_MIN} autoComplete="name" className={inputClass} />
           </Field>
           <Field label="Email" hint="So Robin can reply if you leave the page.">
             <input name="email" type="email" required autoComplete="email" className={inputClass} />
@@ -177,8 +180,8 @@ function Start({ draft, loading, onStart, onLogin }: StartProps) {
             <textarea
               name="message"
               required
-              minLength={5}
-              maxLength={200}
+              minLength={MESSAGE_MIN}
+              maxLength={MESSAGE_MAX}
               rows={5}
               defaultValue={draft}
               className={`${inputClass} resize-none`}
@@ -274,7 +277,7 @@ function Conversation({ messages, loginId, loading, onSend, onLeave }: Conversat
           id="chat-message"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          maxLength={200}
+          maxLength={MESSAGE_MAX}
           placeholder="Write a message"
           className={`${inputClass} flex-1`}
         />

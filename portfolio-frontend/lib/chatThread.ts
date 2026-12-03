@@ -74,8 +74,9 @@ export function timeAgo(timestamp: string): string {
   return "just now";
 }
 
-// Limits the API and the Messages form use.
+// Limits for the chat. The API posts messages to Discord as they are, and
+// Discord rejects messages over 2000 characters.
 export const NAME_MIN = 2;
-export const MESSAGE_MIN = 5;
-export const MESSAGE_MAX = 200;
+export const MESSAGE_MIN = 1;
+export const MESSAGE_MAX = 2000;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -341,7 +341,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
 }
 
 function checkMessage(text: string): string | null {
-  if (text.length < MESSAGE_MIN) return `Messages need at least ${MESSAGE_MIN} characters.`;
+  if (text.length < MESSAGE_MIN) return "Messages can't be empty.";
   if (text.length > MESSAGE_MAX) return `Messages can be at most ${MESSAGE_MAX} characters (yours is ${text.length}).`;
   return null;
 }
