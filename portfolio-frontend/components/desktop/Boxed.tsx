@@ -12,6 +12,8 @@ export function BoxedList({ label, children }: { label?: string; children: React
 type RowProps = {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  /** Shown at the start of the row, such as a symbolic icon. */
+  prefix?: React.ReactNode;
   /** Shown at the end of the row, such as an arrow or a button. */
   suffix?: React.ReactNode;
   href?: string;
@@ -19,9 +21,10 @@ type RowProps = {
   selected?: boolean;
 };
 
-export function BoxedRow({ title, subtitle, suffix, href, onClick, selected }: RowProps) {
+export function BoxedRow({ title, subtitle, prefix, suffix, href, onClick, selected }: RowProps) {
   const body = (
     <>
+      {prefix && <span className="flex shrink-0 text-fg/80">{prefix}</span>}
       <span className="min-w-0 flex-1">
         <span className="block text-sm break-words">{title}</span>
         {subtitle && <span className="line-clamp-2 text-xs break-words text-muted">{subtitle}</span>}
