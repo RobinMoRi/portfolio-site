@@ -78,6 +78,27 @@ body {
 .prose-text strong {
   font-weight: 700;
 }
+/* Bullet lists in Prismic rich text. Tailwind removes list markers by default. */
+.prose-text ul,
+.prose-text ol {
+  margin-top: 0.6em;
+  padding-left: 1.25em;
+}
+.prose-text ul {
+  list-style: disc;
+}
+.prose-text ol {
+  list-style: decimal;
+}
+.prose-text li + li {
+  margin-top: 0.3em;
+}
+.prose-text li::marker {
+  color: var(--muted);
+}
+.prose-text :is(ul, ol) + p {
+  margin-top: 0.9em;
+}
 
 /* ── Wallpaper ─────────────────────────────────────────────────────────
    Dark night sky with layered peaks tinted by the accent colour. */
