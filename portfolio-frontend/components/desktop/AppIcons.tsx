@@ -55,16 +55,14 @@ export function ExperienceIcon({ className }: IconProps) {
 export function ReposIcon({ className }: IconProps) {
   return (
     <Base className={className}>
-      <rect x="5" y="7" width="38" height="36" rx="9" fill="#c64600" />
+      <rect x="5" y="7" width="38" height="36" rx="9" fill="#a51d2d" />
       <rect x="5" y="6" width="38" height="35" rx="9" fill="#e66100" />
-      {/* A branch: a main line, and a branch that leaves it and curves back in. */}
-      <g stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" fill="none">
-        <path d="M18 17.5v13" />
-        <path d="M30 17.5v2.5a5 5 0 0 1-5 5h-2a5 5 0 0 0-5 5" />
-        <circle cx="18" cy="14" r="3.2" />
-        <circle cx="30" cy="14" r="3.2" />
-        <circle cx="18" cy="34" r="3.2" />
-      </g>
+      {/* A branch: main line on the left, a feature branch curving off it. */}
+      <path d="M17 14v20" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
+      <path d="M31 17c0 8-14 6-14 13" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <circle cx="17" cy="14" r="3.5" fill="#ffffff" />
+      <circle cx="17" cy="34" r="3.5" fill="#ffffff" />
+      <circle cx="31" cy="15" r="3.5" fill="#ffffff" />
     </Base>
   );
 }
