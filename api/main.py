@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -29,6 +30,9 @@ DOCS_USERNAME = os.getenv("DOCS_USERNAME")
 DOCS_PASSWORD = os.getenv("DOCS_PASSWORD")
 REDIS_HOST = os.getenv("REDIS_HOST")
 
+analytics.send_logs()
+analytics.send_metrics()
+
 
 # TODO: Fix redis hos
 @asynccontextmanager
@@ -46,6 +50,25 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+
+@app.middleware("http")
+async def measure_request(request: Request, call_next):
+    """Counts each request and times it, by route, for PostHog's Metrics."""
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        route = request.scope.get("route")
+        analytics.record_request(
+            getattr(route, "path", "unmatched"),
+            request.method,
+            status_code,
+            (time.perf_counter() - started) * 1000,
+        )
 
 
 @app.exception_handler(Exception)

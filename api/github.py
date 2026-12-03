@@ -1,9 +1,12 @@
+import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import analytics
 import requests
+
+log = logging.getLogger(__name__)
 
 GITHUB_API = "https://api.github.com"
 
@@ -66,5 +69,6 @@ class GithubApi:
             return {}
         try:
             return self._get(url)
-        except requests.RequestException:
+        except requests.RequestException as error:
+            log.warning("Couldn't load the languages of %s: %s", repo.get("name"), error)
             return {}
