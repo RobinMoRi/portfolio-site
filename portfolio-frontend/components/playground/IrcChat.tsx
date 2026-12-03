@@ -231,9 +231,20 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         await login(args[0] ?? "");
         setBusy(false);
         return;
-      case "id":
-        if (loginId) return note(`Your login ID is ${loginId}.`, { copy: loginId });
-        return note("No conversation yet. Send a message to start one.");
+      case "id": {
+        const current = readThreadId();
+        if (!current) return note("No conversation yet. Send a message to start one.");
+        // The ID loads in the background when the chat opens; fetch it now if it isn't here yet.
+        let id = loginId;
+        if (!id) {
+          setBusy(true);
+          id = await getLoginId(current).catch(() => "");
+          setBusy(false);
+          if (id) setLoginId(id);
+        }
+        if (id) return note(`Your login ID is ${id}.`, { copy: id });
+        return note("Couldn't fetch your login ID right now. Try /id again in a moment.", { tone: "error" });
+      }
       case "logout":
         saveThreadId("");
         setMessages([]);
