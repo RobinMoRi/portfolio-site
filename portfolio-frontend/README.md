@@ -49,6 +49,14 @@ npm run slicemachine
 
 Click the Terminal icon in the dock, or press `` ` `` or `§` anywhere on the page. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`. `open projects` (or `about`, `experience`, `messages`, `settings`) opens another app.
 
+Visitors can message Robin without leaving the terminal:
+
+- **`msg <text>`:** sends a message. The first time, the terminal asks for name and email, then shows a login ID.
+- **`inbox`:** shows the conversation. Robin's replies also appear in the terminal while it's open.
+- **`login <id>` and `logout`:** continue a conversation on another device, or leave it on this one.
+
+The terminal and the Messages app share the same conversation (`lib/chatThread.ts`).
+
 ## Analytics
 
 PostHog loads only when `NEXT_PUBLIC_POSTHOG_KEY` is set at build time. In CI the key comes from the repository variable `POSTHOG_KEY`.

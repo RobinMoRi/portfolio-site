@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { getMessages } from "@/lib/api/discord";
+import { isFromVisitor, readThreadId } from "@/lib/chatThread";
+
 import { complete, runCommand, type CommandContext, type Line, type LineKind, type Printer } from "./commands";
 import { usePlayground } from "./Playground";
 import type { TerminalData } from "./types";
 
 const PROMPT = "visitor@romori:~$";
+const REPLY_POLL_MS = 10_000;
 
 const LINE_STYLES: Record<LineKind, string> = {
   input: "text-white",
@@ -37,10 +41,71 @@ export default function Terminal({ data, focused }: TerminalProps) {
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // A question a command is waiting on, such as "Your name:".
+  const [question, setQuestion] = useState<string | null>(null);
+  const answerRef = useRef<((answer: string | null) => void) | null>(null);
+  // The conversation whose replies get printed as they arrive.
+  const [watchedThread, setWatchedThread] = useState<string | null>(null);
 
   const append = useCallback((kind: LineKind, text: string, href?: string) => {
     setLines((current) => [...current, { id: nextId.current++, kind, text, href }]);
   }, []);
+
+  const prompt = useCallback((text: string) => {
+    return new Promise<string | null>((resolve) => {
+      answerRef.current = resolve;
+      setQuestion(text);
+    });
+  }, []);
+
+  function answer(value: string | null) {
+    const resolve = answerRef.current;
+    answerRef.current = null;
+    setQuestion(null);
+    resolve?.(value);
+  }
+
+  // A visitor who already has a conversation gets replies here too.
+  useEffect(() => {
+    const threadId = readThreadId();
+    if (!threadId) return;
+    const timer = window.setTimeout(() => setWatchedThread(threadId), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Print Robin's new replies. Messages that exist when watching starts count as seen.
+  useEffect(() => {
+    if (!watchedThread) return;
+    let seen: Set<string> | null = null;
+    let stopped = false;
+
+    async function check() {
+      try {
+        const messages = await getMessages(watchedThread!);
+        if (stopped) return;
+        if (seen) {
+          for (const message of messages) {
+            if (!seen.has(message.id) && !isFromVisitor(message)) {
+              append("accent", `📨 Robin: ${message.content}`);
+            }
+          }
+        }
+        seen = new Set(messages.map((message) => message.id));
+      } catch {
+        // Try again on the next tick; a failed poll isn't worth a message.
+      }
+    }
+
+    void check();
+    const timer = window.setInterval(() => void check(), REPLY_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [watchedThread, append]);
+
+  // An unanswered question is cancelled if the window closes.
+  useEffect(() => () => answerRef.current?.(null), []);
 
   const print = useMemo<Printer>(
     () => ({
@@ -54,9 +119,10 @@ export default function Terminal({ data, focused }: TerminalProps) {
     [append],
   );
 
+  // Focus the input when the window comes to the front, and when a command asks a question.
   useEffect(() => {
     if (focused) inputRef.current?.focus();
-  }, [focused]);
+  }, [focused, question]);
 
   // Keep the newest line in view.
   useEffect(() => {
@@ -64,6 +130,14 @@ export default function Terminal({ data, focused }: TerminalProps) {
   }, [lines]);
 
   async function submit() {
+    // Answering a question a command asked: the answer isn't saved in history.
+    if (question !== null) {
+      append("input", `${question} ${input}`);
+      setInput("");
+      answer(input);
+      return;
+    }
+
     const line = input.trim();
     append("input", `${PROMPT} ${input}`);
     setInput("");
@@ -79,6 +153,8 @@ export default function Terminal({ data, focused }: TerminalProps) {
       actions,
       history: nextHistory,
       clear: () => setLines([]),
+      prompt,
+      watchReplies: setWatchedThread,
     };
 
     setBusy(true);
@@ -93,9 +169,20 @@ export default function Terminal({ data, focused }: TerminalProps) {
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      if (!busy) void submit();
+      if (!busy || question !== null) void submit();
       return;
     }
+
+    if (event.ctrlKey && event.key.toLowerCase() === "c" && question !== null) {
+      event.preventDefault();
+      append("input", `${question} ${input}^C`);
+      setInput("");
+      answer(null);
+      return;
+    }
+
+    // History and completion are for commands, not for answers.
+    if (question !== null) return;
 
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
@@ -167,16 +254,19 @@ export default function Terminal({ data, focused }: TerminalProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="shrink-0 font-semibold text-[#8ae234]" aria-hidden="true">
-          {PROMPT}
+        <span
+          className={`shrink-0 font-semibold ${question !== null ? "text-accent" : "text-[#8ae234]"}`}
+          aria-hidden="true"
+        >
+          {question ?? PROMPT}
         </span>
         <input
           ref={inputRef}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={onKeyDown}
-          disabled={busy}
-          aria-label="Terminal command"
+          disabled={busy && question === null}
+          aria-label={question ?? "Terminal command"}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"

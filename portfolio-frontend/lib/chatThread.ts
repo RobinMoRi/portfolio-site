@@ -1,0 +1,81 @@
+import type { DiscordMessage } from "./api/discord";
+
+// The visitor's conversation with Robin, shared by the Messages app and the
+// terminal's `msg` commands. The thread ID lives in localStorage under the
+// same key as the old site, so earlier conversations carry over.
+
+const THREAD_KEY = "thread_id";
+
+const listeners = new Set<() => void>();
+let memoryThreadId = "";
+
+/** The current thread ID, or "" when the visitor has no conversation. */
+export function readThreadId(): string {
+  try {
+    const value = window.localStorage.getItem(THREAD_KEY);
+    return value ? (JSON.parse(value) as string) : "";
+  } catch {
+    return memoryThreadId;
+  }
+}
+
+/** Saves the thread ID ("" to leave the conversation) and tells every subscriber. */
+export function saveThreadId(id: string) {
+  memoryThreadId = id;
+  try {
+    window.localStorage.setItem(THREAD_KEY, JSON.stringify(id));
+  } catch {
+    // Private browsing can block storage; memoryThreadId keeps this visit working.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** For useSyncExternalStore: calls back when the thread changes, in this tab or another. */
+export function subscribeToThread(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+/** Context for Robin about where the message came from. No IP lookup. */
+export function visitMeta() {
+  return {
+    page: window.location.href,
+    referrer: document.referrer || null,
+    language: navigator.language,
+    userAgent: navigator.userAgent,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
+
+/** Visitor messages are posted by the bot; Robin replies from a personal account. */
+export function isFromVisitor(message: DiscordMessage): boolean {
+  return Boolean(message.author.bot);
+}
+
+export function sortByTime(messages: DiscordMessage[]) {
+  return [...messages].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+}
+
+export function timeAgo(timestamp: string): string {
+  const seconds = Math.round((new Date(timestamp).getTime() - Date.now()) / 1000);
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return "just now";
+}
+
+// Limits the API and the Messages form use.
+export const NAME_MIN = 2;
+export const MESSAGE_MIN = 5;
+export const MESSAGE_MAX = 200;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

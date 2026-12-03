@@ -11,9 +11,16 @@ import {
   startThread,
   type DiscordMessage,
 } from "@/lib/api/discord";
+import {
+  isFromVisitor,
+  readThreadId,
+  saveThreadId,
+  sortByTime,
+  subscribeToThread,
+  timeAgo,
+  visitMeta,
+} from "@/lib/chatThread";
 
-// Same storage key as the old site, so visitors keep their conversation.
-const THREAD_KEY = "thread_id";
 const POLL_MS = 5000;
 
 /**
@@ -233,8 +240,7 @@ function Conversation({ messages, loginId, loading, onSend, onLeave }: Conversat
 
       <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
         {messages.map((item) => {
-          // Visitor messages are posted by the bot; Robin replies from a personal account.
-          const fromVisitor = Boolean(item.author.bot);
+          const fromVisitor = isFromVisitor(item);
           return (
             <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
               <span
@@ -323,62 +329,3 @@ function SubmitButton({ loading, children }: { loading: boolean; children: React
   );
 }
 
-function readThreadId(): string {
-  try {
-    const value = window.localStorage.getItem(THREAD_KEY);
-    return value ? (JSON.parse(value) as string) : "";
-  } catch {
-    return memoryThreadId;
-  }
-}
-
-const threadListeners = new Set<() => void>();
-let memoryThreadId = "";
-
-function subscribeToThread(listener: () => void) {
-  threadListeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    threadListeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
-function saveThreadId(id: string) {
-  memoryThreadId = id;
-  try {
-    window.localStorage.setItem(THREAD_KEY, JSON.stringify(id));
-  } catch {
-    // Private browsing can block storage; memoryThreadId keeps this visit working.
-  }
-  threadListeners.forEach((listener) => listener());
-}
-
-/** Context for Robin about where the message came from. No IP lookup. */
-function visitMeta() {
-  return {
-    page: window.location.href,
-    referrer: document.referrer || null,
-    language: navigator.language,
-    userAgent: navigator.userAgent,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  };
-}
-
-function sortByTime(messages: DiscordMessage[]) {
-  return [...messages].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-}
-
-function timeAgo(timestamp: string): string {
-  const seconds = Math.round((new Date(timestamp).getTime() - Date.now()) / 1000);
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-  }
-  return "just now";
-}
