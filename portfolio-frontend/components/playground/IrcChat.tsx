@@ -17,6 +17,7 @@ import {
   MESSAGE_MAX,
   MESSAGE_MIN,
   NAME_MIN,
+  onThreadChange,
   readThreadId,
   saveThreadId,
   sortByTime,
@@ -73,6 +74,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
 
   const refresh = useCallback(async (id: string) => {
     const latest = sortByTime(await getMessages(id));
+    // The visitor may have left or switched conversations while this was loading.
+    if (readThreadId() !== id) return;
     setMessages(latest);
     // Drop pending lines the server now knows about.
     setPending((current) =>
@@ -93,6 +96,26 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       window.clearInterval(timer);
     };
   }, [threadId, loginId, refresh]);
+
+  // When the Messages app (or another tab) leaves or switches the conversation,
+  // clear what the chat shows, so it doesn't look logged in to the old one.
+  useEffect(
+    () =>
+      onThreadChange((next, source) => {
+        if (source === "terminal") return;
+        setMessages([]);
+        setPending([]);
+        setLoginId("");
+        setSignup(null);
+        const where = source === "messages" ? "in the Messages app" : "in another tab";
+        note(
+          next
+            ? `Switched to another conversation ${where}.`
+            : `You left the conversation ${where}. Send a message to start a new one, or /login <id>.`,
+        );
+      }),
+    [note],
+  );
 
   // Keep the newest line in view.
   useEffect(() => {
@@ -136,7 +159,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     note("Connecting to Robin…");
     try {
       const thread = await startThread({ name, email: address, message, phone: "", meta: JSON.stringify(visitMeta()) });
-      saveThreadId(thread.id);
+      saveThreadId(thread.id, "terminal");
       track("chat_started", {});
       const id = await getLoginId(thread.id).catch(() => "");
       setLoginId(id);
@@ -152,7 +175,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       if (!id) return note("Usage: /login <your login ID>", { tone: "error" });
       try {
         const thread = await loginToThread(id);
-        saveThreadId(thread);
+        saveThreadId(thread, "terminal");
         setLoginId(id);
         note("Logged in. Loading your conversation…", { tone: "accent" });
       } catch {
@@ -246,7 +269,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         return note("Couldn't fetch your login ID right now. Try /id again in a moment.", { tone: "error" });
       }
       case "logout":
-        saveThreadId("");
+        saveThreadId("", "terminal");
         setMessages([]);
         setPending([]);
         setLoginId("");

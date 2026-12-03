@@ -16,6 +16,7 @@ import {
   MESSAGE_MAX,
   MESSAGE_MIN,
   NAME_MIN,
+  onThreadChange,
   readThreadId,
   saveThreadId,
   sortByTime,
@@ -41,11 +42,25 @@ export default function ChatPanel({ draft }: { draft: string }) {
 
   const refresh = useCallback(async (id: string) => {
     try {
-      setMessages(sortByTime(await getMessages(id)));
+      const latest = sortByTime(await getMessages(id));
+      // The visitor may have left or switched conversations while this was loading.
+      if (readThreadId() === id) setMessages(latest);
     } catch {
       setError("Couldn't load the conversation. Try again in a moment.");
     }
   }, []);
+
+  // When the terminal chat (or another tab) leaves or switches the conversation,
+  // drop what this window shows of the old one.
+  useEffect(
+    () =>
+      onThreadChange((_next, source) => {
+        if (source === "messages") return;
+        setMessages([]);
+        setLoginId("");
+      }),
+    [],
+  );
 
   // Load the conversation and check for replies.
   useEffect(() => {
@@ -61,7 +76,7 @@ export default function ChatPanel({ draft }: { draft: string }) {
   }, [threadId, loginId, refresh]);
 
   function rememberThread(id: string) {
-    saveThreadId(id);
+    saveThreadId(id, "messages");
   }
 
   async function run(action: () => Promise<void>) {
@@ -77,7 +92,7 @@ export default function ChatPanel({ draft }: { draft: string }) {
   }
 
   function leave() {
-    saveThreadId("");
+    saveThreadId("", "messages");
     setLoginId("");
     setMessages([]);
   }

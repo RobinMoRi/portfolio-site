@@ -204,7 +204,7 @@ const COMMANDS: Record<string, Command> = {
     description: "leave the conversation on this device",
     run: (_args, { print }) => {
       if (!readThreadId()) return print.muted("You're not in a conversation.");
-      saveThreadId("");
+      saveThreadId("", "terminal");
       print.text("Left the conversation. Your login ID still works with `login <id>`.");
     },
   },
