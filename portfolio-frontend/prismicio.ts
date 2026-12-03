@@ -1,52 +1,36 @@
 import * as prismic from "@prismicio/client";
-import * as prismicNext from "@prismicio/next";
+import { enableAutoPreviews } from "@prismicio/next";
+
 import config from "./slicemachine.config.json";
 
-/**
- * The project's Prismic repository name.
- */
+/** The project's Prismic repository name. */
 export const repositoryName =
   process.env.NEXT_PUBLIC_PRISMIC_ENVIRONMENT || config.repositoryName;
 
-/**
- * A list of Route Resolver objects that define how a document's `url` field is resolved.
- *
- * {@link https://prismic.io/docs/route-resolver#route-resolver}
- */
-// TODO: Update the routes array to match your project's route structure.
-const routes: prismic.ClientConfig["routes"] = [
-  // Examples:
-  // {
-  // 	type: "homepage",
-  // 	path: "/",
-  // },
-  // {
-  // 	type: "page",
-  // 	path: "/:uid",
-  // },
-];
+/** All Prismic responses share this cache tag, so one webhook call refreshes the whole site. */
+export const PRISMIC_CACHE_TAG = "prismic";
+
+/** How a document's `url` field is resolved. Only the home page has its own URL. */
+const routes: prismic.ClientConfig["routes"] = [{ type: "home", path: "/" }];
 
 /**
- * Creates a Prismic client for the project's repository. The client is used to
- * query content from the Prismic API.
+ * Creates a Prismic client for the project's repository.
  *
- * @param config - Configuration for the Prismic client.
+ * In production, responses are cached and refreshed when Prismic calls
+ * `/api/revalidate` on publish, and at least once an hour in case a webhook
+ * call is missed.
  */
-export const createClient = (config: prismicNext.CreateClientConfig = {}) => {
+export const createClient = (clientConfig: prismic.ClientConfig = {}) => {
   const client = prismic.createClient(repositoryName, {
     routes,
     fetchOptions:
       process.env.NODE_ENV === "production"
-        ? { next: { tags: ["prismic"] }, cache: "force-cache" }
+        ? { next: { tags: [PRISMIC_CACHE_TAG], revalidate: 3600 } }
         : { next: { revalidate: 5 } },
-    ...config,
+    ...clientConfig,
   });
 
-  prismicNext.enableAutoPreviews({
-    client,
-    previewData: config.previewData,
-    req: config.req,
-  });
+  enableAutoPreviews({ client });
 
   return client;
 };

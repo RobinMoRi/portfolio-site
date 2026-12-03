@@ -24,6 +24,9 @@ jobs:
         with:
           context: ./portfolio-frontend
           file: ./portfolio-frontend/Deploy.Dockerfile
+          # Public key, set as a repository variable (Settings → Variables).
+          build-args: |
+            NEXT_PUBLIC_POSTHOG_KEY=${{ vars.POSTHOG_KEY }}
           push: true
           tags: romori1993/portfolio-site-frontend-deploy:latest
 

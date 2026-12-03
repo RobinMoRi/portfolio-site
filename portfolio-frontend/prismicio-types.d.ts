@@ -426,9 +426,188 @@ interface SkillsDocumentData {
 export type SkillsDocument<Lang extends string = string> =
   prismic.PrismicDocumentWithUID<Simplify<SkillsDocumentData>, "skills", Lang>;
 
+/**
+ * Item in *Home → Links*
+ */
+export interface HomeDocumentDataLinksItem {
+  /**
+   * Label field in *Home → Links*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.links[].label
+   */
+  label: prismic.KeyTextField;
+
+  /**
+   * URL field in *Home → Links*
+   *
+   * - **Field Type**: Link
+   * - **API ID Path**: home.links[].url
+   */
+  url: prismic.LinkField;
+}
+
+/**
+ * Item in *Home → Extra commands*
+ */
+export interface HomeDocumentDataTerminalCommandsItem {
+  /**
+   * Command field in *Home → Extra commands*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.terminal_commands[].command
+   */
+  command: prismic.KeyTextField;
+
+  /**
+   * Output field in *Home → Extra commands*
+   *
+   * - **Field Type**: Rich Text
+   * - **API ID Path**: home.terminal_commands[].output
+   */
+  output: prismic.RichTextField;
+
+  /**
+   * Hidden from help field in *Home → Extra commands*
+   *
+   * - **Field Type**: Boolean
+   * - **Default Value**: false
+   * - **API ID Path**: home.terminal_commands[].hidden
+   */
+  hidden: prismic.BooleanField;
+}
+
+/**
+ * Content for Home documents
+ */
+interface HomeDocumentData {
+  /**
+   * Name field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.name
+   * - **Tab**: Main
+   */
+  name: prismic.KeyTextField;
+
+  /**
+   * Headline field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.headline
+   * - **Tab**: Main
+   */
+  headline: prismic.KeyTextField;
+
+  /**
+   * Intro field in *Home*
+   *
+   * - **Field Type**: Rich Text
+   * - **API ID Path**: home.intro
+   * - **Tab**: Main
+   */
+  intro: prismic.RichTextField;
+
+  /**
+   * Location field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.location
+   * - **Tab**: Main
+   */
+  location: prismic.KeyTextField;
+
+  /**
+   * Avatar field in *Home*
+   *
+   * - **Field Type**: Image
+   * - **API ID Path**: home.avatar
+   * - **Tab**: Main
+   */
+  avatar: prismic.ImageField<never>;
+
+  /**
+   * Email field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.email
+   * - **Tab**: Main
+   */
+  email: prismic.KeyTextField;
+
+  /**
+   * CV field in *Home*
+   *
+   * - **Field Type**: Link to Media
+   * - **API ID Path**: home.cv
+   * - **Tab**: Main
+   */
+  cv: prismic.LinkToMediaField;
+
+  /**
+   * Links field in *Home*
+   *
+   * - **Field Type**: Group
+   * - **API ID Path**: home.links[]
+   * - **Tab**: Main
+   */
+  links: prismic.GroupField<Simplify<HomeDocumentDataLinksItem>>;
+
+  /**
+   * Greeting field in *Home*
+   *
+   * - **Field Type**: Rich Text
+   * - **API ID Path**: home.terminal_greeting
+   * - **Tab**: Terminal
+   */
+  terminal_greeting: prismic.RichTextField;
+
+  /**
+   * Extra commands field in *Home*
+   *
+   * - **Field Type**: Group
+   * - **API ID Path**: home.terminal_commands[]
+   * - **Tab**: Terminal
+   */
+  terminal_commands: prismic.GroupField<
+    Simplify<HomeDocumentDataTerminalCommandsItem>
+  >;
+
+  /**
+   * Meta title field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.meta_title
+   * - **Tab**: SEO
+   */
+  meta_title: prismic.KeyTextField;
+
+  /**
+   * Meta description field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.meta_description
+   * - **Tab**: SEO
+   */
+  meta_description: prismic.KeyTextField;
+}
+
+/**
+ * Home document from Prismic
+ *
+ * - **API ID**: `home`
+ * - **Repeatable**: `false`
+ * - **Documentation**: https://prismic.io/docs/custom-types
+ *
+ * @typeParam Lang - Language API ID of the document.
+ */
+export type HomeDocument<Lang extends string = string> =
+  prismic.PrismicDocumentWithoutUID<Simplify<HomeDocumentData>, "home", Lang>;
+
 export type AllDocumentTypes =
   | AboutmeDocument
   | FootercontentDocument
+  | HomeDocument
   | ReusableexperienceDocument
   | SideprojectDocument
   | SkillsDocument;
@@ -521,6 +700,10 @@ declare module "@prismicio/client" {
       FootercontentDocument,
       FootercontentDocumentData,
       FootercontentDocumentDataSlicesSlice,
+      HomeDocument,
+      HomeDocumentData,
+      HomeDocumentDataLinksItem,
+      HomeDocumentDataTerminalCommandsItem,
       ReusableexperienceDocument,
       ReusableexperienceDocumentData,
       ReusableexperienceDocumentDataSkillsItem,

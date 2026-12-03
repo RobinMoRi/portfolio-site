@@ -1,5 +1,5 @@
 import { exitPreview } from "@prismicio/next";
 
-export function GET() {
+export async function GET() {
   return exitPreview();
 }

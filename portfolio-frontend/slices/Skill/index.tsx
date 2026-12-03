@@ -9,7 +9,7 @@ export type SkillProps = SliceComponentProps<Content.SkillSlice>;
 /**
  * Component for "Skill" Slices.
  */
-const Skill = ({ slice }: SkillProps): JSX.Element => {
+const Skill = ({ slice }: SkillProps) => {
   return (
     <section
       data-slice-type={slice.slice_type}

@@ -1,0 +1,149 @@
+{
+  "format": "custom",
+  "id": "home",
+  "label": "Home",
+  "repeatable": false,
+  "status": true,
+  "json": {
+    "Main": {
+      "name": {
+        "type": "Text",
+        "config": {
+          "label": "Name",
+          "placeholder": "Robin Moreno Rinding"
+        }
+      },
+      "headline": {
+        "type": "Text",
+        "config": {
+          "label": "Headline",
+          "placeholder": "One line under your name"
+        }
+      },
+      "intro": {
+        "type": "StructuredText",
+        "config": {
+          "label": "Intro",
+          "placeholder": "Two or three sentences about you",
+          "allowTargetBlank": true,
+          "multi": "paragraph,strong,em,hyperlink"
+        }
+      },
+      "location": {
+        "type": "Text",
+        "config": {
+          "label": "Location",
+          "placeholder": "Stockholm, Sweden"
+        }
+      },
+      "avatar": {
+        "type": "Image",
+        "config": {
+          "label": "Avatar",
+          "constraint": {},
+          "thumbnails": []
+        }
+      },
+      "email": {
+        "type": "Text",
+        "config": {
+          "label": "Email",
+          "placeholder": "Shown in the footer and used by the terminal"
+        }
+      },
+      "cv": {
+        "type": "Link",
+        "config": {
+          "label": "CV",
+          "placeholder": "Upload a PDF or paste a link",
+          "allowTargetBlank": true,
+          "select": "media"
+        }
+      },
+      "links": {
+        "type": "Group",
+        "config": {
+          "label": "Links",
+          "repeat": true,
+          "fields": {
+            "label": {
+              "type": "Text",
+              "config": {
+                "label": "Label",
+                "placeholder": "GitHub"
+              }
+            },
+            "url": {
+              "type": "Link",
+              "config": {
+                "label": "URL",
+                "placeholder": "",
+                "allowTargetBlank": true,
+                "select": "web"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Terminal": {
+      "terminal_greeting": {
+        "type": "StructuredText",
+        "config": {
+          "label": "Greeting",
+          "placeholder": "Shown when the terminal opens",
+          "multi": "paragraph"
+        }
+      },
+      "terminal_commands": {
+        "type": "Group",
+        "config": {
+          "label": "Extra commands",
+          "repeat": true,
+          "fields": {
+            "command": {
+              "type": "Text",
+              "config": {
+                "label": "Command",
+                "placeholder": "coffee"
+              }
+            },
+            "output": {
+              "type": "StructuredText",
+              "config": {
+                "label": "Output",
+                "placeholder": "What the terminal prints. One paragraph per line.",
+                "multi": "paragraph,preformatted"
+              }
+            },
+            "hidden": {
+              "type": "Boolean",
+              "config": {
+                "label": "Hidden from help",
+                "placeholder_false": "Listed in help",
+                "placeholder_true": "Secret",
+                "default_value": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "SEO": {
+      "meta_title": {
+        "type": "Text",
+        "config": {
+          "label": "Meta title",
+          "placeholder": "Robin Moreno Rinding"
+        }
+      },
+      "meta_description": {
+        "type": "Text",
+        "config": {
+          "label": "Meta description",
+          "placeholder": "Shown in search results and link previews"
+        }
+      }
+    }
+  }
+}
