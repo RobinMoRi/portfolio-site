@@ -39,7 +39,7 @@
         "type": "Text",
         "config": {
           "label": "Email",
-          "placeholder": "Shown in the footer and used by the terminal"
+          "placeholder": "Shown in the About window and used by the terminal"
         }
       },
       "cv": {

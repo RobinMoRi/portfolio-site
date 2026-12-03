@@ -30,7 +30,8 @@ export default function Desktop({ content, terminalData }: DesktopProps) {
   const { windows, focused, chatDraft } = usePlayground();
   const [gridOpen, setGridOpen] = useState(false);
   const closeGrid = useCallback(() => setGridOpen(false), []);
-  const [firstName, ...rest] = content.home.name.split(" ");
+  const [firstName = "", ...rest] = content.home.name.split(" ").filter(Boolean);
+  const subline = [rest.join(" ").toLowerCase(), content.home.headline].filter(Boolean).join(" — ");
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -38,16 +39,15 @@ export default function Desktop({ content, terminalData }: DesktopProps) {
 
       <div className="wallpaper relative min-h-0 flex-1">
         {/* The name on the wallpaper, behind the windows. */}
-        <div aria-hidden="true" className="pointer-events-none absolute bottom-24 left-6 select-none sm:bottom-28 sm:left-10">
-          <p className="text-[min(12vw,7rem)] leading-[0.9] font-extrabold tracking-[-0.04em] text-white/90">
-            {firstName.toLowerCase()}
-            <span className="text-accent">.</span>
-          </p>
-          <p className="mt-2 font-mono text-xs tracking-wide text-white/60 sm:text-sm">
-            {rest.join(" ").toLowerCase()}
-            {content.home.headline && ` — ${content.home.headline}`}
-          </p>
-        </div>
+        {firstName && (
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-24 left-6 select-none sm:bottom-28 sm:left-10">
+            <p className="text-[min(12vw,7rem)] leading-[0.9] font-extrabold tracking-[-0.04em] text-white/90">
+              {firstName.toLowerCase()}
+              <span className="text-accent">.</span>
+            </p>
+            {subline && <p className="mt-2 font-mono text-xs tracking-wide text-white/60 sm:text-sm">{subline}</p>}
+          </div>
+        )}
 
         {/* Windows live above the dock. */}
         <div className="absolute inset-x-0 top-0 bottom-[76px] sm:bottom-[92px]">

@@ -149,7 +149,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         await refresh(current);
       } catch {
         setPending((existing) => existing.filter((item) => item.id !== line.id));
-        note(`Couldn't send that. Try again, or email ${email}.`, { tone: "error" });
+        note(`Couldn't send that. Try again${email ? `, or email ${email}` : ""}.`, { tone: "error" });
       }
     },
     [email, note, refresh],
@@ -166,7 +166,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       note(`Sent. Robin gets it on Discord, and replies show up right here.`, { tone: "accent" });
       if (id) note(`Your login ID is ${id}. Use /login ${id} to continue on another device.`, { copy: id });
     } catch {
-      note(`Couldn't reach the message service. Try again, or email ${email}.`, { tone: "error" });
+      note(`Couldn't reach the message service. Try again${email ? `, or email ${email}` : ""}.`, { tone: "error" });
     }
   }
 

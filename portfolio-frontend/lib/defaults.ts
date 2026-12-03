@@ -1,29 +1,25 @@
 import type { HomeContent } from "./content";
 
 /**
- * Used until the "home" document is published in Prismic, and for any field
- * left empty there. These are only the contact details the old site already
- * had in its code. Text such as the headline comes from Prismic only: it
- * falls back to the current job. The about text comes from the AboutMe page.
+ * What the site uses for any Home field left empty in Prismic. Personal
+ * details all come from Prismic, so they're empty here and the site leaves
+ * them out. Only the terminal's greeting has a default, because it's part of
+ * the interface rather than content about Robin.
  */
 export const DEFAULT_HOME: HomeContent = {
-  name: "Robin Moreno Rinding",
+  name: "",
   headline: "",
   location: "",
   avatar: null,
-  email: "robin.moreno.rinding@gmail.com",
-  cvUrl:
-    "https://drive.usercontent.google.com/uc?id=1PvwN_ImQx2JK-es-hp2kAd3qv87IHzLI&export=download",
-  links: [
-    { label: "GitHub", url: "https://github.com/RobinMoRi" },
-    { label: "LinkedIn", url: "https://www.linkedin.com/in/romori/" },
-  ],
+  email: "",
+  cvUrl: "",
+  links: [],
   terminal: {
     greeting: ["Welcome to romori.dev. Type `help` to see what you can do here."],
     commands: [],
   },
   meta: {
-    title: "Robin Moreno Rinding",
+    title: "",
     description: "",
   },
 };

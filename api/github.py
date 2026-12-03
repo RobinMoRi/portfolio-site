@@ -20,7 +20,9 @@ class GithubApi:
         return res.json()
 
     def get_repos(self):
-        return self._get("https://api.github.com/user/repos")
-
-    def get_langugages(self, url):
-        return self._get(url)
+        # Only public repositories the token's owner owns: the token can see
+        # private ones too, and this list is shown on the site.
+        return self._get(
+            "https://api.github.com/user/repos"
+            "?visibility=public&affiliation=owner&sort=created&per_page=100"
+        )

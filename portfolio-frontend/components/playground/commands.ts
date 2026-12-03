@@ -71,9 +71,9 @@ const COMMANDS: Record<string, Command> = {
   whoami: {
     description: "who is Robin?",
     run: (_args, { print, data }) => {
-      print.accent(data.name);
-      print.text(data.headline);
-      print.blank();
+      if (data.name) print.accent(data.name);
+      if (data.headline) print.text(data.headline);
+      if (data.name || data.headline) print.blank();
       data.intro.forEach((paragraph) => print.text(paragraph));
     },
   },
@@ -115,7 +115,9 @@ const COMMANDS: Record<string, Command> = {
 
       if (target === "links.txt") {
         data.links.forEach((link) => print.link(`${link.label.padEnd(10)}${link.url}`, link.url));
-        return print.link(`${"Email".padEnd(10)}${data.email}`, `mailto:${data.email}`);
+        if (data.email) print.link(`${"Email".padEnd(10)}${data.email}`, `mailto:${data.email}`);
+        if (data.links.length === 0 && !data.email) print.muted("(empty)");
+        return;
       }
       if (target === "cv.pdf") return print.error("cat: cv.pdf: binary file. Try `cv` instead.");
       if (target === ".secrets") return printSecrets(context);
@@ -163,8 +165,8 @@ const COMMANDS: Record<string, Command> = {
 
       const link =
         data.links.find((item) => item.label.toLowerCase() === target)?.url ??
-        (target === "cv" ? data.cvUrl : undefined) ??
-        (target === "email" ? `mailto:${data.email}` : undefined) ??
+        (target === "cv" && data.cvUrl ? data.cvUrl : undefined) ??
+        (target === "email" && data.email ? `mailto:${data.email}` : undefined) ??
         findEntry(target, data)?.links[0]?.url;
 
       if (!link) return print.error(`open: nothing called '${target}'`);
@@ -176,6 +178,7 @@ const COMMANDS: Record<string, Command> = {
   cv: {
     description: "download Robin's CV",
     run: (_args, { print, data }) => {
+      if (!data.cvUrl) return print.error("cv: no CV has been added yet.");
       print.link("Opening the CV…", data.cvUrl);
       track("cv_downloaded", { via: "terminal" });
       window.open(data.cvUrl, "_blank", "noopener,noreferrer");
@@ -185,8 +188,8 @@ const COMMANDS: Record<string, Command> = {
   contact: {
     description: "how to reach Robin",
     run: (_args, { print, data }) => {
-      print.link(data.email, `mailto:${data.email}`);
-      print.muted("Or type `msg <your message>` right here. It goes straight to Robin on Discord.");
+      if (data.email) print.link(data.email, `mailto:${data.email}`);
+      print.muted("Type `msg <your message>` to chat right here. It goes straight to Robin on Discord.");
     },
   },
 
@@ -259,8 +262,9 @@ const COMMANDS: Record<string, Command> = {
     run: (args, { print, data }) => {
       if (args.join(" ").toLowerCase() === "hire robin") {
         print.muted("[sudo] password for visitor: ********");
-        print.accent("Permission granted. Opening an email to Robin…");
         track("easter_egg_found", { egg: "sudo-hire" });
+        if (!data.email) return print.accent("Permission granted. Type `msg` to tell Robin.");
+        print.accent("Permission granted. Opening an email to Robin…");
         window.location.href = `mailto:${data.email}?subject=${encodeURIComponent("Let's work together")}`;
         return;
       }
@@ -494,7 +498,7 @@ function printNeofetch(data: TerminalData, accent: Accent, print: Printer) {
   const info = [
     `visitor@romori.dev`,
     `------------------`,
-    `Name:     ${data.name}`,
+    ...(data.name ? [`Name:     ${data.name}`] : []),
     `Kernel:   ${data.education[0]?.title ?? "curiosity"}`,
     `Host:     ${current ? `${current.title} @ ${current.org}` : "between jobs"}`,
     `Uptime:   ${years !== null ? `${years} years in tech` : "a while"}`,
