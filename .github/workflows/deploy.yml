@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - master
+  # Lets you rerun a deploy from the Actions tab.
+  workflow_dispatch:
+
+# One run at a time, in order, so an older run can't push its images over a
+# newer run's and deploy them.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -44,3 +52,23 @@ jobs:
           context: ./caddy
           push: true
           tags: romori1993/portfolio-site-caddy:latest
+
+  # Logs in to the droplet and runs scripts/deploy.sh, which pulls master and
+  # the images pushed above. Setup: see "Automatic deploy" in the README.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to the droplet
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # No command is sent: on the droplet this key can only run deploy.sh.
+          ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET"
