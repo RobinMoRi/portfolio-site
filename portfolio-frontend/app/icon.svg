@@ -5,39 +5,49 @@
   <g clip-path="url(#tile)">
     <!-- Background -->
     <rect width="64" height="64" fill="#1793d1"/>
-    <circle cx="52" cy="10" r="22" fill="#ffffff" opacity="0.08"/>
+    <circle cx="52" cy="8" r="24" fill="#ffffff" opacity="0.07"/>
 
-    <!-- Zoomed in on the head, so it still reads at tab size -->
-    <g transform="translate(-8 -4) scale(1.25)">
-      <!-- Olive jacket and beige t-shirt -->
-      <path d="M6 64c1-12 9-18 20-20h12c11 2 19 8 20 20z" fill="#5b5a3a"/>
-      <path d="M24 44l8 9 8-9-2-1H26z" fill="#e3cfae"/>
-      <path d="M24 44l-4 6 5 3 3-5zM40 44l4 6-5 3-3-5z" fill="#4a4930"/>
+    <!-- Zoomed in a little, so the face reads at tab size -->
+    <g transform="translate(-4.8 -3.5) scale(1.15)">
+      <!-- Olive jacket -->
+      <path d="M2 64c0-10 8-16 19-17.6l5-.4h12l5 .4C54 48 62 54 62 64z" fill="#5d5b3c"/>
+      <!-- Beige crew-neck t-shirt -->
+      <path d="M24.5 46.2h15l-2.5 17.8H27z" fill="#e2cca9"/>
+      <path d="M26.4 46.2c1.4 2.6 3.4 3.8 5.6 3.8s4.2-1.2 5.6-3.8z" fill="#d49a7b"/>
+      <!-- Jacket lapels -->
+      <path d="M24.5 46.2l-5.3 3.4 3.6 10.4 4.9-11.2z" fill="#4a492f"/>
+      <path d="M39.5 46.2l5.3 3.4-3.6 10.4-4.9-11.2z" fill="#4a492f"/>
 
       <!-- Neck -->
-      <path d="M27 38h10v7c0 3-10 3-10 0z" fill="#d99e7e"/>
+      <path d="M27 38h10v8.2c-1.6 2.4-3.3 3.6-5 3.6s-3.4-1.2-5-3.6z" fill="#dba184"/>
 
       <!-- Ears -->
-      <ellipse cx="19.8" cy="29" rx="2.2" ry="3.4" fill="#e5ae8e"/>
-      <ellipse cx="44.2" cy="29" rx="2.2" ry="3.4" fill="#e5ae8e"/>
+      <ellipse cx="20.7" cy="29.5" rx="2.1" ry="3.3" fill="#e8b192"/>
+      <ellipse cx="43.3" cy="29.5" rx="2.1" ry="3.3" fill="#e8b192"/>
 
       <!-- Face -->
-      <path d="M20.5 26c0-8 5-12 11.5-12s11.5 4 11.5 12v5c0 7-5.5 12-11.5 12s-11.5-5-11.5-12z" fill="#f0bf9f"/>
+      <path d="M21.2 26.5C21.2 18.6 25.8 14 32 14s10.8 4.6 10.8 12.5v4.5c0 8.4-5 14.2-10.8 14.2S21.2 39.4 21.2 31z" fill="#efbd9d"/>
 
-      <!-- Light stubble along the jaw and upper lip -->
-      <path d="M21 31.5c1 7 5.5 11.5 11 11.5s10-4.5 11-11.5c-2 3.6-5 5.5-11 5.5s-9-1.9-11-5.5z" fill="#8a6650" opacity="0.32"/>
-      <path d="M28.5 35.6c2.3-.9 4.7-.9 7 0" stroke="#8a6650" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.4"/>
+      <!-- Light stubble: jaw, chin and upper lip -->
+      <path d="M21.4 31.4c.7 8.2 5.2 13.8 10.6 13.8s9.9-5.6 10.6-13.8c-1.7 3.5-4.6 5.4-10.6 5.4s-8.9-1.9-10.6-5.4z" fill="#7d5b47" opacity="0.26"/>
+      <path d="M28.4 36.9c1.1-.9 2.3-1.2 3.6-1.2s2.5.3 3.6 1.2c-1.1.4-2.3.6-3.6.6s-2.5-.2-3.6-.6z" fill="#7d5b47" opacity="0.32"/>
 
-      <!-- Dark brown hair, swept up and back with volume on top -->
-      <path d="M20 27.5c-1.6-9.5 2-16.5 8.5-19 4-1.6 9.5-1.7 13 .4 3.6 2.1 5.2 6.3 4 11.6l-1 5c-.6-4.4-2.6-7.6-6.4-9-3.2-1.2-8.2-1-11.2.5-3.8 1.9-6 5.6-6.9 10.5z" fill="#3b2a20"/>
-      <path d="M25.5 10.4c3.6-2.6 10-2.8 14-.4" stroke="#5c4232" stroke-width="1.3" stroke-linecap="round" fill="none"/>
-      <path d="M23 14.5c2.5-2.4 6-3.4 9.5-3.2" stroke="#5c4232" stroke-width="1.1" stroke-linecap="round" fill="none"/>
+      <!-- Short dark-brown hair: close at the sides, a little lift and texture on top -->
+      <path d="M21 28.2c-.9-5.4-.6-10.2 1.6-13.6 1.7-2.7 4.1-4.4 6.9-5.1 1.1-.9 2.6-1.3 4-1.1 1.2-.5 2.7-.5 3.9.1 2.9.8 5 2.6 6.1 5.1 1.4 3.2 1.4 8.2.3 14.6-.5-3.6-1.3-6.4-2.6-8.1-.8.4-1.9.4-2.9 0-1-.4-2.1-1.3-3.1-1.6-1.5.6-3.1.6-4.6.1-1.7-.6-3.4-.4-4.8.6-1.9 1.4-3.6 4.1-4.8 8z" fill="#3b2a20"/>
+      <!-- Two darker tufts swept up and to the right -->
+      <path d="M28.6 13.6c1.6-2 3.9-3.1 6.4-3.1-1.3 1-2.2 2.2-2.7 3.6-1.2-.5-2.5-.6-3.7-.5z" fill="#2c1f17"/>
+      <path d="M35.4 14.2c1.4-1.5 3.2-2.3 5.1-2.3-.8.9-1.3 2-1.5 3.3-1.1-.6-2.3-1-3.6-1z" fill="#2c1f17"/>
 
-      <!-- Brows, eyes and a small smile -->
-      <path d="M24.8 25.2c1.5-.8 3.3-.8 4.8 0M34.4 25.2c1.5-.8 3.3-.8 4.8 0" stroke="#3b2a20" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-      <circle cx="27.2" cy="28.6" r="1.3" fill="#2a1f19"/>
-      <circle cx="36.8" cy="28.6" r="1.3" fill="#2a1f19"/>
-      <path d="M29.3 38c1.7 1 3.7 1 5.4 0" stroke="#a8604a" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+      <!-- Brows -->
+      <path d="M24.9 26.4c1.5-.9 3.4-1 5-.3v.9c-1.6-.5-3.3-.4-5 .3z" fill="#3b2a20"/>
+      <path d="M39.1 26.4c-1.5-.9-3.4-1-5-.3v.9c1.6-.5 3.3-.4 5 .3z" fill="#3b2a20"/>
+      <!-- Eyes -->
+      <ellipse cx="27.5" cy="29.4" rx="1.2" ry="1.3" fill="#2a1f19"/>
+      <ellipse cx="36.5" cy="29.4" rx="1.2" ry="1.3" fill="#2a1f19"/>
+      <!-- Nose shadow -->
+      <path d="M32.6 30.6l.9 3.6c.1.6-.4 1.1-1 1.1h-1.3c.6-.2.9-.6.8-1.1z" fill="#d99f80"/>
+      <!-- Small smile -->
+      <path d="M29.6 39.4c.8.6 1.6.9 2.4.9s1.6-.3 2.4-.9c-.3 1-1.2 1.7-2.4 1.7s-2.1-.7-2.4-1.7z" fill="#a65e48"/>
     </g>
   </g>
 </svg>
