@@ -1,3 +1,4 @@
+import { paths } from "./api/api";
 import type { DiscordMessage } from "./api/discord";
 
 // The visitor's conversation with Robin, shared by the Messages app and the
@@ -102,3 +103,66 @@ export const NAME_MIN = 2;
 export const MESSAGE_MIN = 1;
 export const MESSAGE_MAX = 2000;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// While the API pushes messages live, polling is only a safety net.
+const FAST_POLL_MS = 5_000;
+const SAFETY_POLL_MS = 60_000;
+
+type WatchHandlers = {
+  /** Fetches the whole conversation again. */
+  refresh: () => void;
+  /** A new message, pushed as soon as it's posted in Discord. */
+  onMessage: (message: DiscordMessage) => void;
+  /** Robin is typing; show it for this many seconds unless his message comes first. */
+  onTyping?: (seconds: number) => void;
+};
+
+/**
+ * Keeps a conversation up to date while it's on screen. The API pushes new
+ * messages over Server-Sent Events, so Robin's replies show up right away.
+ * When the push isn't live (Discord's connection is down, or the browser
+ * can't use EventSource), it polls every 5 seconds instead. Returns a
+ * function that stops watching.
+ */
+export function watchThread(threadId: string, { refresh, onMessage, onTyping }: WatchHandlers): () => void {
+  let live = false;
+  let timer = 0;
+  const poll = () => {
+    window.clearInterval(timer);
+    timer = window.setInterval(refresh, live ? SAFETY_POLL_MS : FAST_POLL_MS);
+  };
+  const setLive = (next: boolean) => {
+    if (next === live) return;
+    live = next;
+    poll();
+  };
+
+  refresh();
+  poll();
+
+  if (typeof EventSource === "undefined") return () => window.clearInterval(timer);
+
+  const source = new EventSource(paths.threadStream(threadId));
+  let opened = false;
+  source.addEventListener("open", () => {
+    // After a reconnect, catch up on anything sent while the stream was down.
+    if (opened) refresh();
+    opened = true;
+  });
+  source.addEventListener("status", (event) => setLive(Boolean(JSON.parse((event as MessageEvent).data).live)));
+  source.addEventListener("resync", refresh);
+  source.addEventListener("message", (event) => onMessage(JSON.parse((event as MessageEvent).data)));
+  source.addEventListener("typing", (event) => onTyping?.(Number(JSON.parse((event as MessageEvent).data).seconds) || 10));
+  // EventSource reconnects by itself; poll quickly until it's back.
+  source.addEventListener("error", () => setLive(false));
+
+  return () => {
+    window.clearInterval(timer);
+    source.close();
+  };
+}
+
+/** Adds a pushed message to a conversation, once, in time order. */
+export function withMessage(messages: DiscordMessage[], message: DiscordMessage): DiscordMessage[] {
+  return messages.some((existing) => existing.id === message.id) ? messages : sortByTime([...messages, message]);
+}

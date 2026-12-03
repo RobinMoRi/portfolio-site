@@ -57,7 +57,7 @@ Click the Terminal icon in the dock, or press `` ` `` or `§` anywhere on the pa
 Visitors can chat with Robin without leaving the terminal. `msg` opens an IRC-style chat program (`components/playground/IrcChat.tsx`) in place of the shell:
 
 - **Sending:** type and press Enter. The first message asks for name and email inside the chat, then shows a login ID with a copy button. `msg hello` opens the chat and sends "hello" straight away.
-- **Replies:** Robin's replies appear in the chat as they arrive, checked every 5 seconds.
+- **Replies:** Robin's replies are pushed to the chat as soon as he posts them in Discord (see "Live chat" in the main README). If the push isn't working, the chat checks every 5 seconds instead.
 - **Commands:** `/login <id>`, `/id`, `/logout`, `/clear` and `/help`.
 - **Leaving:** `/quit`, Esc or Ctrl+C returns to the shell. The shell never prints chat messages; they wait in `msg`.
 - **From the shell:** `login <id>` opens the chat and logs in; `logout` leaves the conversation on this device.

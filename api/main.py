@@ -4,6 +4,7 @@ Also lists public GitHub repositories for the terminal's `repos` command, and
 serves the CV as a PDF generated from Prismic.
 """
 
+import asyncio
 import json
 import os
 import re
@@ -14,12 +15,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import analytics
+import gateway
+import live
 import redis.asyncio as redis
 from cv import service as cv_service
 from discord import DiscordApi
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -46,7 +49,10 @@ async def lifespan(_: FastAPI):
     # a deploy doesn't wait about two seconds for GitHub.
     stop_warming = threading.Event()
     threading.Thread(target=keep_cache_warm, args=(stop_warming,), name="github-cache", daemon=True).start()
+    # Listens to Discord for new chat messages and pushes them to visitors.
+    listening = asyncio.create_task(gateway.run_forever())
     yield
+    listening.cancel()
     stop_warming.set()
     await FastAPILimiter.close()
     analytics.shutdown()
@@ -239,6 +245,22 @@ def create_thread_message(data: MessageDataResponse):
     )
     analytics.track("chat_message_relayed")
     return result
+
+
+@thread_router.get("/stream", dependencies=[Depends(RateLimiter(times=20, minutes=1))])
+async def stream_thread_messages(thread_id: str):
+    """
+    New messages in the conversation as Server-Sent Events, pushed as they're
+    posted in Discord. See live.py for the events.
+    """
+    if not thread_id.isdigit():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid thread ID")
+    return StreamingResponse(
+        live.stream(thread_id),
+        media_type="text/event-stream",
+        # No caching or buffering along the way, so each event arrives at once.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @thread_router.get(
