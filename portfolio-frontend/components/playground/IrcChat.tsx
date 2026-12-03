@@ -23,12 +23,13 @@ import {
   sortByTime,
   subscribeToThread,
   visitMeta,
+  watchThread,
+  withMessage,
 } from "@/lib/chatThread";
 
 import { keepFocusUnlessSelecting } from "./focus";
 
 const CHANNEL = "#robin";
-const POLL_MS = 5000;
 
 /** What the chat should do as soon as it opens. */
 export type ChatStart = { send?: string; login?: string };
@@ -83,19 +84,27 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     );
   }, []);
 
-  // Load the conversation and poll for replies while the chat is open.
+  // Load the conversation, then follow it while the chat is open: replies are
+  // pushed as they're posted.
   useEffect(() => {
     if (!threadId) return;
-    // A failed poll is retried on the next tick; it isn't worth a message.
-    const poll = () => void refresh(threadId).catch((error) => reportError(error, "chat_load"));
-    const first = window.setTimeout(poll, 0);
-    const timer = window.setInterval(poll, POLL_MS);
-    if (!loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-    };
-  }, [threadId, loginId, refresh]);
+    const stop = watchThread(threadId, {
+      // A failed load is retried on the next poll; it isn't worth a message.
+      refresh: () => void refresh(threadId).catch((error) => reportError(error, "chat_load")),
+      onMessage: (message) => {
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withMessage(current, message));
+        // The visitor's own line is confirmed: drop its pending copy.
+        if (isFromVisitor(message)) setPending((current) => current.filter((line) => line.text !== message.content));
+      },
+    });
+    return stop;
+  }, [threadId, refresh]);
+
+  // Separate from the effect above, so getting the login ID doesn't reopen the stream.
+  useEffect(() => {
+    if (threadId && !loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
+  }, [threadId, loginId]);
 
   // When the Messages app (or another tab) leaves or switches the conversation,
   // clear what the chat shows, so it doesn't look logged in to the old one.

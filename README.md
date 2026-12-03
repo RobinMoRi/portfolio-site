@@ -44,6 +44,18 @@ The API generates the CV as a PDF from the content in Prismic, at `/api/v1/cv.pd
 
 Agents: see `.claude/skills/prismic-content`.
 
+## Live chat
+
+The chat on the site is a Discord thread per visitor. Robin's replies reach the visitor right away:
+
+1. **Discord → API:** `api/gateway.py` keeps a websocket open to Discord's Gateway and gets every new message.
+2. **API → browser:** `api/live.py` pushes each message to the browsers that have that conversation open, as Server-Sent Events from `/api/v1/discord/thread/stream`. Meta messages, which hold the visitor's details, are never sent.
+3. **Fallback:** while the push is down, the browser polls every 5 seconds. While it's up, it polls once a minute as a safety net, and it fetches the conversation again after a reconnect.
+
+The bot needs the **Message Content** intent, under Bot → Privileged Gateway Intents in the Discord Developer Portal. Without it, the API logs an error and the chat polls.
+
+The open streams are kept in memory, so the API must run as a single process.
+
 ## Analytics (PostHog)
 
 Both the site and the API send to the same PostHog project in the EU cloud. Neither sets cookies or keeps personal profiles.

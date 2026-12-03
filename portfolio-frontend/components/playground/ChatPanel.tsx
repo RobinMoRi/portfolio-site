@@ -23,9 +23,9 @@ import {
   subscribeToThread,
   timeAgo,
   visitMeta,
+  watchThread,
+  withMessage,
 } from "@/lib/chatThread";
-
-const POLL_MS = 5000;
 
 /**
  * The contents of the Messages window. Messages go to a Discord thread, and
@@ -63,18 +63,22 @@ export default function ChatPanel({ draft }: { draft: string }) {
     [],
   );
 
-  // Load the conversation and check for replies.
+  // Load the conversation, then follow it: replies are pushed as they're posted.
   useEffect(() => {
     if (!threadId) return;
-    const poll = () => void refresh(threadId);
-    const first = window.setTimeout(poll, 0);
-    const timer = window.setInterval(poll, POLL_MS);
-    if (!loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-    };
-  }, [threadId, loginId, refresh]);
+    const stop = watchThread(threadId, {
+      refresh: () => void refresh(threadId),
+      onMessage: (message) => {
+        if (readThreadId() === threadId) setMessages((current) => withMessage(current, message));
+      },
+    });
+    return stop;
+  }, [threadId, refresh]);
+
+  // Separate from the effect above, so getting the login ID doesn't reopen the stream.
+  useEffect(() => {
+    if (threadId && !loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
+  }, [threadId, loginId]);
 
   function rememberThread(id: string) {
     saveThreadId(id, "messages");

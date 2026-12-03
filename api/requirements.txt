@@ -13,3 +13,5 @@ typst==0.15.2
 posthog==8.11.1
 opentelemetry-sdk==1.45.3
 opentelemetry-exporter-otlp-proto-http==1.45.3
+# Discord's Gateway, for pushing chat messages live (gateway.py).
+websockets==17.4
