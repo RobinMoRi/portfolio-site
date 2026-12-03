@@ -1,6 +1,6 @@
 """
-Proxy for discord - used to go around discords stupid cors policy
-Now also used for other backend tasks as fetching github and location data
+Proxy for Discord, used to get around Discord's CORS policy.
+Also lists public GitHub repositories for the terminal's `repos` command.
 """
 
 import os
@@ -18,7 +18,6 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
-from geopy.geocoders import Nominatim
 from github import GithubApi
 from models import InitThreadData, InitThreadResponse, Message, MessageDataResponse
 
@@ -80,12 +79,6 @@ thread_router = APIRouter(
 github_router = APIRouter(
     prefix="/github",
     tags=["github"],
-    responses={404: {"description": "Not found"}},
-)
-
-location_router = APIRouter(
-    prefix="/location",
-    tags=["location"],
     responses={404: {"description": "Not found"}},
 )
 
@@ -186,23 +179,7 @@ def get_gh_repos():
     return api.get_repos()
 
 
-@github_router.get(
-    "/languages", dependencies=[Depends(RateLimiter(times=100, minutes=1))]
-)
-def get_gh_languages(url: str):
-    api = GithubApi()
-    return api.get_langugages(url)
-
-
-@location_router.get("/name", dependencies=[Depends(RateLimiter(times=20, minutes=1))])
-def get_name_from_long_lat(long: str, lat: str):
-    geolocator = Nominatim(user_agent="robin.moreno.rinding@gmail.com")
-    location = geolocator.reverse(f"{lat},{long}")
-    return location.raw
-
-
 discord_router.include_router(thread_router)
 api_router.include_router(discord_router)
-api_router.include_router(location_router)
 api_router.include_router(github_router)
 app.include_router(api_router)

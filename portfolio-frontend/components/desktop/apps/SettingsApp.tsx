@@ -126,7 +126,7 @@ function About({ content }: { content: SiteContent }) {
 
       <BoxedList>
         <BoxedRow title="Device Name" suffix="romori" />
-        <BoxedRow title="Owner" suffix={content.home.name} />
+        {content.home.name && <BoxedRow title="Owner" suffix={content.home.name} />}
         {years !== null && <BoxedRow title="Uptime" suffix={`${years} years in tech`} />}
         <BoxedRow title="Windowing System" suffix="Your browser" />
       </BoxedList>

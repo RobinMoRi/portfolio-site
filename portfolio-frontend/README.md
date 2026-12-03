@@ -15,11 +15,11 @@ All content lives in Prismic. Publishing a document updates the site, with no co
 | Projects window | **SideProject** documents |
 | Settings → About, "built with" text | **footercontent** page |
 
-Until a **Home** document is published, and for fields left empty there:
+For fields left empty in **Home**:
 
 - **Headline:** your current job, such as "AI Engineer at Odevo".
 - **Avatar:** your initials.
-- **Email, links and CV:** the values in `lib/defaults.ts`, which the old site had in its code.
+- **Name, email, links, CV and location:** left out wherever they'd show.
 
 ### Add a terminal command without code
 

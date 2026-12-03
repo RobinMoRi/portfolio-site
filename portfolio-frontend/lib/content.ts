@@ -89,7 +89,10 @@ export async function getSiteContent(): Promise<SiteContent> {
     home: {
       ...home,
       headline,
-      meta: { ...home.meta, description: home.meta.description || headline },
+      meta: {
+        title: home.meta.title || home.name || "romori.dev",
+        description: home.meta.description || headline,
+      },
     },
     about: aboutSlices,
     aboutText: aboutSlices.flatMap((slice) => toLines(slice.primary.textblock)).filter(Boolean),
@@ -111,8 +114,9 @@ async function getSingleOrNull<T>(fetchDocument: () => Promise<T>): Promise<T | 
 }
 
 /**
- * The "home" document is new, so it may not exist yet. Until it's
- * published, and for any field left empty, the defaults are used.
+ * The site-wide details from the Home document. A field left empty, or a
+ * missing document, falls back to lib/defaults.ts, which leaves personal
+ * details out.
  */
 async function getHome(
   client: ReturnType<typeof createClient>,

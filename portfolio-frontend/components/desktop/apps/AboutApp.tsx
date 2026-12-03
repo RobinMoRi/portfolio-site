@@ -34,11 +34,13 @@ export default function AboutApp({ content }: { content: SiteContent }) {
                 fallbackAlt=""
               />
             ) : (
-              <span className="grid size-24 place-items-center rounded-full bg-accent text-3xl font-bold text-white">
-                {initials(home.name)}
-              </span>
+              home.name && (
+                <span className="grid size-24 place-items-center rounded-full bg-accent text-3xl font-bold text-white">
+                  {initials(home.name)}
+                </span>
+              )
             )}
-            <h1 className="mt-4 text-2xl font-bold">{home.name}</h1>
+            {home.name && <h1 className="mt-4 text-2xl font-bold">{home.name}</h1>}
             {home.headline && <p className="mt-1 text-sm text-muted">{home.headline}</p>}
           </div>
 
@@ -60,19 +62,21 @@ export default function AboutApp({ content }: { content: SiteContent }) {
           )}
 
           <BoxedList label="Contact">
-            <BoxedRow
-              title="Email"
-              subtitle={home.email}
-              suffix={
-                <button
-                  type="button"
-                  className="rounded-md px-2 py-1 text-xs font-bold text-fg hover:bg-white/10"
-                  onClick={() => void navigator.clipboard.writeText(home.email).then(() => setCopied(true))}
-                >
-                  {copied ? "Copied" : "Copy"}
-                </button>
-              }
-            />
+            {home.email && (
+              <BoxedRow
+                title="Email"
+                subtitle={home.email}
+                suffix={
+                  <button
+                    type="button"
+                    className="rounded-md px-2 py-1 text-xs font-bold text-fg hover:bg-white/10"
+                    onClick={() => void navigator.clipboard.writeText(home.email).then(() => setCopied(true))}
+                  >
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                }
+              />
+            )}
             <BoxedRow
               title="Send a message"
               subtitle="Goes straight to Robin on Discord"
@@ -82,18 +86,20 @@ export default function AboutApp({ content }: { content: SiteContent }) {
             {home.links.map((link) => (
               <BoxedRow key={link.url} title={link.label} subtitle={link.url.replace(/^https?:\/\/(www\.)?/, "")} suffix={<ExternalArrow />} href={link.url} />
             ))}
-            <li>
-              <a
-                href={home.cvUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => track("cv_downloaded", { via: "link" })}
-                className="flex min-h-[50px] items-center gap-3 px-3.5 py-2 text-sm transition-colors hover:bg-white/5"
-              >
-                <span className="flex-1">Download CV</span>
-                <ExternalArrow />
-              </a>
-            </li>
+            {home.cvUrl && (
+              <li>
+                <a
+                  href={home.cvUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => track("cv_downloaded", { via: "link" })}
+                  className="flex min-h-[50px] items-center gap-3 px-3.5 py-2 text-sm transition-colors hover:bg-white/5"
+                >
+                  <span className="flex-1">Download CV</span>
+                  <ExternalArrow />
+                </a>
+              </li>
+            )}
           </BoxedList>
 
           <p className="pb-2 text-center text-xs text-faint">

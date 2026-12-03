@@ -1,40 +1,40 @@
+# Local development: the site on http://localhost:8000 and the API on
+# http://localhost:8080. The API reads its secrets from api/.env.
+#
+#   docker compose -f docker-compose.local.yml up
+#
+# Open the site at http://localhost:8000: the API only accepts browser
+# requests from that address.
+
 services:
-  frontend-dev-v2:
+  frontend-dev:
     build:
       context: ./portfolio-frontend
       dockerfile: Dockerfile.dev
-    container_name: vhk-frontend-dev-v2
-    volumes:
-      - ./portfolio-frontend:/app
-      - ./portfolio-frontend/node_modules:/app/node_modules
     ports:
       - "8000:3000"
     environment:
-      - ENVIRONMENT=dev
+      - NEXT_PUBLIC_API_HOST=http://localhost:8080
+    volumes:
+      - ./portfolio-frontend:/app
+      # Keeps the container's own node_modules instead of the host's.
+      - /app/node_modules
 
   api-dev:
     build:
       context: ./api
       dockerfile: Dockerfile
-    container_name: portfolio-api-dev
     ports:
       - "8080:8080"
     env_file:
       - ./api/.env
+    environment:
+      - REDIS_HOST=redis-dev
     volumes:
       - ./api:/app
+    depends_on:
+      - redis-dev
 
+  # Only the API's rate limiter uses Redis, so nothing needs to persist.
   redis-dev:
-    image: redis/redis-stack:latest
-    container_name: portfolio-redis
-    restart: always
-    ports:
-      - "6380:6380" # redis stack server
-      - "8002:8001" # redis insights
-    volumes:
-      - ./backend/redis/dаta:/root/redis
-      - ./backend/redis/redis.conf:/usr/local/etc/redis/redis.conf
-    environment:
-      - REDIS_PASSWORD=rzCTybHG&HJib5xy #TODO: fix password
-      - REDIS_PORT=6380
-      - REDIS_DATABASES=16
+    image: redis:7-alpine
