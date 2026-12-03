@@ -1,0 +1,62 @@
+# Ingress for everything on the droplet.
+# Caddy gets and renews all certificates by itself and redirects HTTP to HTTPS.
+{
+	servers {
+		# Trust the visitor IP in CF-Connecting-IP only when the request
+		# really comes from Cloudflare.
+		trusted_proxies cloudflare {
+			interval 12h
+			timeout 15s
+		}
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+# The romori.dev hosts sit behind the Cloudflare proxy, so they get their
+# certificates through Cloudflare DNS instead of an HTTP challenge.
+(cloudflare_dns) {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+}
+
+# Pass the real visitor IP on. The API's rate limiter reads the first
+# X-Forwarded-For value, so it must not be something a visitor can set.
+(proxy) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+	}
+}
+
+romori.dev, www.romori.dev {
+	import cloudflare_dns
+	encode zstd gzip
+
+	handle /api/v1/* {
+		import proxy api-prod:8080
+	}
+
+	handle {
+		import proxy frontend-prod:8000
+	}
+}
+
+api.romori.dev {
+	import cloudflare_dns
+
+	import proxy api-prod:8080
+}
+
+# This domain points straight at the droplet, so the default HTTP challenge works.
+christinadaniel2026.se, www.christinadaniel2026.se {
+	encode zstd gzip
+
+	handle /api/* {
+		import proxy daniel-christina-wedding-backend:8000
+	}
+
+	handle {
+		import proxy daniel-christina-wedding-frontend:3000
+	}
+}
