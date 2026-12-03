@@ -44,6 +44,25 @@ The API generates the CV as a PDF from the content in Prismic, at `/api/v1/cv.pd
 
 Agents: see `.claude/skills/prismic-content`.
 
+## Analytics (PostHog)
+
+Both the site and the API send to the same PostHog project in the EU cloud. Neither sets cookies or keeps personal profiles.
+
+- **Site, in the browser:** page views, clicks, and events such as `terminal_command` and `easter_egg_found`. Error tracking gets uncaught JavaScript errors, and the errors the site handles itself, such as the chat failing to send (at most once a minute per feature, and not the visitor's own mistakes).
+- **Site, on the server:** errors while a page is built or refreshed, such as Prismic failing, go to Error tracking. Warnings such as a failed place lookup go to Logs.
+- **Site setup:** it's on when the GitHub repository variable `POSTHOG_KEY` is set; CI builds it into the site. See `portfolio-frontend/README.md`.
+- **API:**
+  - **Error tracking:** unexpected errors, such as Discord or GitHub failing.
+  - **Logs:** the API's and Uvicorn's logs, over OpenTelemetry, without query strings or client addresses.
+  - **Metrics:** request counts and durations per route and status code, over OpenTelemetry.
+  - **Events:** `chat_thread_created`, `chat_message_relayed`, `chat_logged_in` and `github_repos_loaded`.
+  - **Setup:** it's on when `POSTHOG_KEY=phc_…` is in `/etc/secrets/portfolio.env` on the server.
+- **Privacy:** nothing sent contains names, emails, message text or login IDs.
+
+### Uptime
+
+`.github/workflows/uptime.yml` checks every 10 minutes that romori.dev and the API answer. A failed run emails you. The containers restart on their own after a crash or a reboot (`restart: unless-stopped`).
+
 ## Automatic deploy
 
 Every push to master builds the images, pushes them to Docker Hub, and then deploys them. The `deploy` job logs in to the droplet over SSH and runs `scripts/deploy.sh`, which:

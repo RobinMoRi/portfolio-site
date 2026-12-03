@@ -9,6 +9,7 @@ import logging
 import threading
 import time
 
+import analytics
 from cv.content import build_cv, fetch_documents, master_ref
 from cv.render import MAX_PAGES, render
 
@@ -43,6 +44,7 @@ def get_cv() -> tuple[bytes, str]:
         if _pdf is None or _pdf_ref != _ref:
             cv = build_cv(fetch_documents(_ref))
             pdf, pages = render(cv)
+            analytics.track("cv_generated", {"pages": pages, "too_long": pages > MAX_PAGES})
             if pages > MAX_PAGES:
                 log.warning("The CV is %d pages, more than %d", pages, MAX_PAGES)
             _pdf, _pdf_ref = pdf, _ref

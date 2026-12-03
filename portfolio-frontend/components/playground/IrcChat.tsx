@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { track } from "@/lib/analytics";
+import { reportError, track } from "@/lib/analytics";
 import {
   getLoginId,
   getMessages,
@@ -87,7 +87,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
   useEffect(() => {
     if (!threadId) return;
     // A failed poll is retried on the next tick; it isn't worth a message.
-    const poll = () => void refresh(threadId).catch(() => undefined);
+    const poll = () => void refresh(threadId).catch((error) => reportError(error, "chat_load"));
     const first = window.setTimeout(poll, 0);
     const timer = window.setInterval(poll, POLL_MS);
     if (!loginId) getLoginId(threadId).then(setLoginId).catch(() => undefined);
@@ -147,7 +147,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         await sendMessage(current, text);
         track("chat_message_sent", {});
         await refresh(current);
-      } catch {
+      } catch (error) {
+        reportError(error, "chat_send");
         setPending((existing) => existing.filter((item) => item.id !== line.id));
         note(`Couldn't send that. Try again${email ? `, or email ${email}` : ""}.`, { tone: "error" });
       }
@@ -165,7 +166,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       setLoginId(id);
       note(`Sent. Robin gets it on Discord, and replies show up right here.`, { tone: "accent" });
       if (id) note(`Your login ID is ${id}. Use /login ${id} to continue on another device.`, { copy: id });
-    } catch {
+    } catch (error) {
+      reportError(error, "chat_start");
       note(`Couldn't reach the message service. Try again${email ? `, or email ${email}` : ""}.`, { tone: "error" });
     }
   }
@@ -178,7 +180,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         saveThreadId(thread, "terminal");
         setLoginId(id);
         note("Logged in. Loading your conversation…", { tone: "accent" });
-      } catch {
+      } catch (error) {
+        reportError(error, "chat_login");
         note("That login ID didn't work. Check it and try again.", { tone: "error" });
       }
     },

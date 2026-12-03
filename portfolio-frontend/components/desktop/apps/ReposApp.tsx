@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { reportError } from "@/lib/analytics";
 import { fetchRepos, type Repo } from "@/lib/api/github";
 
 import { languageColor } from "@/lib/languageColors";
@@ -21,7 +22,10 @@ export default function ReposApp() {
     let cancelled = false;
     fetchRepos()
       .then((repos) => !cancelled && setState({ status: "ready", repos }))
-      .catch(() => !cancelled && setState({ status: "error" }));
+      .catch((error) => {
+        reportError(error, "repos_app");
+        if (!cancelled) setState({ status: "error" });
+      });
     return () => {
       cancelled = true;
     };

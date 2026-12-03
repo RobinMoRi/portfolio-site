@@ -1,0 +1,30 @@
+name: Uptime
+
+# Checks every 10 minutes that the site and the API answer. A failed run
+# emails the repository owner, so an outage doesn't go unnoticed. GitHub may
+# start scheduled runs a few minutes late, and pauses them after 60 days
+# without activity in the repository.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check the site and the API
+        run: |
+          check() {
+            # Retries ride out a deploy restarting the containers.
+            curl --fail --silent --show-error --output /dev/null \
+              --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors \
+              --user-agent "romori.dev uptime check" \
+              --write-out "$1: %{http_code} in %{time_total}s\n" "$2"
+          }
+          check "Site" https://romori.dev/
+          check "API" https://romori.dev/api/v1/github/repos
