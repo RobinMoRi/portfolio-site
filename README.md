@@ -39,16 +39,28 @@ To deploy without a push, run the workflow from the Actions tab.
 
 ### Set it up
 
-1. On the droplet, make a key for GitHub:
+GitHub logs in as `github-deploy`, a user with no rights of its own. Its key can run one command, `sudo /usr/local/bin/portfolio-deploy`, which runs `scripts/deploy.sh` as root.
+
+1. On the droplet, as root, create the user and the command it may run. Use the repository's path on the droplet:
 
    ```sh
-   ssh-keygen -t ed25519 -N "" -C github-deploy -f ~/github-deploy
+   adduser --system --group --home /home/github-deploy --shell /bin/sh github-deploy
+   printf '#!/bin/sh\nexec /bin/sh <repo path>/scripts/deploy.sh\n' > /usr/local/bin/portfolio-deploy
+   chmod 755 /usr/local/bin/portfolio-deploy
+   echo 'github-deploy ALL=(root) NOPASSWD: /usr/local/bin/portfolio-deploy' > /etc/sudoers.d/github-deploy
+   chmod 440 /etc/sudoers.d/github-deploy
+   visudo -c
    ```
 
-2. Allow the key to run the deploy script and nothing else. Add this line to `~/.ssh/authorized_keys`, with the repository's path on the droplet and the contents of `~/github-deploy.pub`:
+2. Make a key that can run only that command:
 
-   ```
-   command="/path/to/portfolio-site/scripts/deploy.sh",restrict ssh-ed25519 AAAA… github-deploy
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C github-deploy -f /root/github-deploy
+   mkdir -p /home/github-deploy/.ssh
+   echo "command=\"sudo /usr/local/bin/portfolio-deploy\",restrict $(cat /root/github-deploy.pub)" > /home/github-deploy/.ssh/authorized_keys
+   chown -R github-deploy:github-deploy /home/github-deploy/.ssh
+   chmod 700 /home/github-deploy/.ssh
+   chmod 600 /home/github-deploy/.ssh/authorized_keys
    ```
 
 3. In GitHub, go to Settings → Secrets and variables → Actions and add these secrets:
@@ -56,11 +68,11 @@ To deploy without a push, run the workflow from the Actions tab.
    | Secret | Value |
    | --- | --- |
    | `DEPLOY_HOST` | The droplet's IP address. Not romori.dev: Cloudflare doesn't pass SSH through. |
-   | `DEPLOY_USER` | The user that owns the repository on the droplet and can run `docker`. |
-   | `DEPLOY_SSH_KEY` | The contents of `~/github-deploy`, the private key. |
-   | `DEPLOY_KNOWN_HOSTS` | The output of `ssh-keyscan -t ed25519 <droplet IP>`, run from your own computer. |
+   | `DEPLOY_USER` | `github-deploy` |
+   | `DEPLOY_SSH_KEY` | The output of `cat /root/github-deploy`, the private key, including the BEGIN and END lines. |
+   | `DEPLOY_KNOWN_HOSTS` | The line starting with the IP from `ssh-keyscan -t ed25519 <droplet IP>`, run from your own computer. |
 
-4. Delete the private key from the droplet: `rm ~/github-deploy`.
+4. Delete the key from the droplet: `rm /root/github-deploy /root/github-deploy.pub`.
 
 ## Ingress (Caddy)
 
