@@ -23,8 +23,8 @@ export function BoxedRow({ title, subtitle, suffix, href, onClick, selected }: R
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm">{title}</span>
-        {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
+        <span className="block text-sm break-words">{title}</span>
+        {subtitle && <span className="line-clamp-2 text-xs break-words text-muted">{subtitle}</span>}
       </span>
       {suffix && <span className="shrink-0 text-muted">{suffix}</span>}
     </>

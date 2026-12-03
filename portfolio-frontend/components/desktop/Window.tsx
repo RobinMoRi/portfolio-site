@@ -114,13 +114,20 @@ export default function Window({ app, headerStart, title, children }: WindowProp
     handle.addEventListener("pointerup", onUp);
   }
 
+  // Until the visitor moves or resizes it, the window uses its default size,
+  // shrunk to fit the desktop, and its default spot, nudged so it stays fully
+  // on screen. On phones the CSS classes below make every window fill the screen.
+  const defaultWidth = `min(${info.window.width}px, calc(100% - 16px))`;
+  const defaultHeight = `min(${info.window.height}px, calc(100% - ${info.window.top} - 12px))`;
   const geometry: React.CSSProperties = state.maximized
     ? { left: 0, top: 0, width: "100%", height: "100%" }
     : {
-        left: state.position ? `${state.position.x}px` : info.window.left,
+        left: state.position
+          ? `${state.position.x}px`
+          : `max(8px, min(${info.window.left}, calc(100% - ${defaultWidth} - 8px)))`,
         top: state.position ? `${state.position.y}px` : info.window.top,
-        width: state.size ? `${state.size.width}px` : `min(${info.window.width}px, calc(100% - 16px))`,
-        height: state.size ? `${state.size.height}px` : `min(${info.window.height}px, calc(100% - 16px))`,
+        width: state.size ? `${state.size.width}px` : defaultWidth,
+        height: state.size ? `${state.size.height}px` : defaultHeight,
       };
 
   return (
