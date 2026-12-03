@@ -1,9 +1,17 @@
 from models import Thread
 import requests
 import os
+import re
 import string
 
 BASE62_ALPHABET = string.digits + string.ascii_letters
+
+# Discord IDs are numbers of up to 20 digits.
+DISCORD_ID = re.compile(r"[0-9]{1,20}")
+
+# Threads already found in the chat channel. A thread never moves to another
+# channel, so each one is looked up in Discord only once per process.
+_chat_threads: set[str] = set()
 
 
 class DiscordApi:
@@ -49,6 +57,31 @@ class DiscordApi:
         )
         res.raise_for_status()
         return res.json()
+
+    def is_chat_thread(self, thread_id: str) -> bool:
+        """
+        Whether thread_id is a conversation in the chat channel. The browser
+        sends the thread ID, so without this check the chat's endpoints would
+        read from and post to any channel the bot can see. The pattern also
+        keeps the ID from changing the path of the Discord URL it goes into.
+        """
+        if not DISCORD_ID.fullmatch(thread_id):
+            return False
+        if thread_id in _chat_threads:
+            return True
+        res = requests.get(
+            url=f"https://discord.com/api/v10/channels/{thread_id}",
+            headers=self.headers,
+        )
+        # Not found, or a channel the bot can't see. Rate limits and Discord
+        # being down still raise, as before.
+        if 400 <= res.status_code < 500 and res.status_code != 429:
+            return False
+        res.raise_for_status()
+        if res.json().get("parent_id") != self.channel_id:
+            return False
+        _chat_threads.add(thread_id)
+        return True
 
     def get_thread_messages(self, thread_id: str):
         res = requests.get(

@@ -21,6 +21,7 @@ import redis.asyncio as redis
 from cv import service as cv_service
 from discord import DiscordApi
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -235,14 +236,22 @@ def init_conversation(data: InitThreadData) -> InitThreadResponse:
     return thread
 
 
+def require_chat_thread(api: DiscordApi, thread_id: str) -> None:
+    """Answers 404 unless thread_id is a conversation in the chat channel."""
+    if not api.is_chat_thread(thread_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+
 @thread_router.post(
     "/message", dependencies=[Depends(RateLimiter(times=30, minutes=1))]
 )
 def create_thread_message(data: MessageDataResponse):
     api = DiscordApi()
-    result = api.create_thread_message(
-        message=data.message, thread_id=data.thread_id, meta=data.meta
-    )
+    require_chat_thread(api, data.thread_id)
+    # Only the API itself posts meta messages (see /init), so a visitor can't
+    # pass off their own text as the visitor details. `meta` is still accepted
+    # for older clients, but ignored.
+    result = api.create_thread_message(message=data.message, thread_id=data.thread_id)
     analytics.track("chat_message_relayed")
     return result
 
@@ -253,8 +262,8 @@ async def stream_thread_messages(thread_id: str):
     New messages in the conversation as Server-Sent Events, pushed as they're
     posted in Discord. See live.py for the events.
     """
-    if not thread_id.isdigit():
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid thread ID")
+    # The check calls Discord with requests, so it runs off the event loop.
+    await run_in_threadpool(require_chat_thread, DiscordApi(), thread_id)
     return StreamingResponse(
         live.stream(thread_id),
         media_type="text/event-stream",
@@ -266,8 +275,9 @@ async def stream_thread_messages(thread_id: str):
 @thread_router.get(
     "/messages", dependencies=[Depends(RateLimiter(times=20, minutes=1))]
 )
-def get_thread_message(thread_id: str, exclude_meta: bool = True) -> list[Message]:
+def get_thread_message(thread_id: str) -> list[Message]:
     api = DiscordApi()
+    require_chat_thread(api, thread_id)
     messages = [
         Message(**message) for message in api.get_thread_messages(thread_id=thread_id)
     ]
@@ -275,9 +285,9 @@ def get_thread_message(thread_id: str, exclude_meta: bool = True) -> list[Messag
     messages.sort(
         key=lambda x: datetime.strptime(x.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z")
     )
-    if exclude_meta:
-        return filter(lambda x: len(x.embeds) == 0 and x.content != "", messages)
-    return messages
+    # Meta messages hold the visitor's name, email and phone, for Robin only,
+    # so they're always left out.
+    return filter(lambda x: len(x.embeds) == 0 and x.content != "", messages)
 
 
 @github_router.get("/repos", dependencies=[Depends(RateLimiter(times=10, minutes=1))])
