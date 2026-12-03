@@ -26,6 +26,54 @@ See [portfolio-frontend/README.md](portfolio-frontend/README.md) for how to upda
 - Hosted at Digital Ocean, DNS at Cloudflare
 - Caddy as ingress, with automatic HTTPS
 
+## Automatic deploy
+
+Every push to master builds the images, pushes them to Docker Hub, and then deploys them. The `deploy` job logs in to the droplet over SSH and runs `scripts/deploy.sh`, which:
+
+1. Pulls master.
+2. Pulls the new images.
+3. Restarts the changed containers.
+4. Reloads Caddy.
+
+To deploy without a push, run the workflow from the Actions tab.
+
+### Set it up
+
+GitHub logs in as `github-deploy`, a user with no rights of its own. Its key can run one command, `sudo /usr/local/bin/portfolio-deploy`, which runs `scripts/deploy.sh` as root.
+
+1. On the droplet, as root, create the user and the command it may run. Use the repository's path on the droplet:
+
+   ```sh
+   adduser --system --group --home /home/github-deploy --shell /bin/sh github-deploy
+   printf '#!/bin/sh\nexec /bin/sh <repo path>/scripts/deploy.sh\n' > /usr/local/bin/portfolio-deploy
+   chmod 755 /usr/local/bin/portfolio-deploy
+   echo 'github-deploy ALL=(root) NOPASSWD: /usr/local/bin/portfolio-deploy' > /etc/sudoers.d/github-deploy
+   chmod 440 /etc/sudoers.d/github-deploy
+   visudo -c
+   ```
+
+2. Make a key that can run only that command:
+
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C github-deploy -f /root/github-deploy
+   mkdir -p /home/github-deploy/.ssh
+   echo "command=\"sudo /usr/local/bin/portfolio-deploy\",restrict $(cat /root/github-deploy.pub)" > /home/github-deploy/.ssh/authorized_keys
+   chown -R github-deploy:github-deploy /home/github-deploy/.ssh
+   chmod 700 /home/github-deploy/.ssh
+   chmod 600 /home/github-deploy/.ssh/authorized_keys
+   ```
+
+3. In GitHub, go to Settings → Secrets and variables → Actions and add these secrets:
+
+   | Secret | Value |
+   | --- | --- |
+   | `DEPLOY_HOST` | The droplet's IP address. Not romori.dev: Cloudflare doesn't pass SSH through. |
+   | `DEPLOY_USER` | `github-deploy` |
+   | `DEPLOY_SSH_KEY` | The output of `cat /root/github-deploy`, the private key, including the BEGIN and END lines. |
+   | `DEPLOY_KNOWN_HOSTS` | The line starting with the IP from `ssh-keyscan -t ed25519 <droplet IP>`, run from your own computer. |
+
+4. Delete the key from the droplet: `rm /root/github-deploy /root/github-deploy.pub`.
+
 ## Ingress (Caddy)
 
 The `caddy` service in `docker-compose.yml` receives all traffic on ports 80 and 443 and routes it by host name. The routes are in `caddy/Caddyfile`.
