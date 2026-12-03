@@ -1,7 +1,7 @@
 import * as prismic from "@prismicio/client";
 import { enableAutoPreviews } from "@prismicio/next";
 
-import config from "./slicemachine.config.json";
+import config from "./prismic.config.json";
 
 /** The project's Prismic repository name. */
 export const repositoryName =
@@ -10,8 +10,8 @@ export const repositoryName =
 /** All Prismic responses share this cache tag, so one webhook call refreshes the whole site. */
 export const PRISMIC_CACHE_TAG = "prismic";
 
-/** How a document's `url` field is resolved. Only the home page has its own URL. */
-const routes: prismic.ClientConfig["routes"] = [{ type: "home", path: "/" }];
+/** How a document's `url` field is resolved, from prismic.config.json. Only the home page has its own URL. */
+const routes: prismic.ClientConfig["routes"] = config.routes;
 
 /**
  * Creates a Prismic client for the project's repository.

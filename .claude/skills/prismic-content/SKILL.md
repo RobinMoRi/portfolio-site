@@ -53,6 +53,15 @@ The CV keeps the sections of Robin's earlier LaTeX CV, in this order. Fill every
 
 These examples are made up; never copy them into the CV. If Robin says no, leave the field empty and it won't show.
 
+## Changing the content model
+
+The types are JSON files in `portfolio-frontend/customtypes/` and `slices/`, managed with the Prismic CLI. Never use Slice Machine; it's gone.
+
+1. Read `npx prismic@latest --help` first, and follow the global `prismic` skill for the CLI's rules.
+2. Edit the JSON files, or use the CLI's `type`, `field` and `slice` commands.
+3. Check with `npx prismic@latest status`, then `push`. Pushing needs Robin's Prismic login, so if the CLI can't reach Prismic, give Robin the command to run.
+4. `pull` regenerates `prismicio-types.d.ts`. Commit it with the model change.
+
 ## Writing content
 
 Use the Prismic MCP tools.

@@ -39,11 +39,16 @@ Built-in commands, such as `help`, always win over an extra command with the sam
 
 ### Change the content model
 
-Run Slice Machine to edit document types and push them to Prismic:
+The types are JSON files in `customtypes/` and `slices/`, managed with the [Prismic CLI](https://prismic.io/docs/cli). Slice Machine is no longer used.
 
 ```sh
-npm run slicemachine
+npx prismic@latest login    # once, in a browser
+npx prismic@latest status   # what differs between your files and Prismic
+npx prismic@latest push     # send your changes to Prismic
+npx prismic@latest pull     # fetch Prismic's types; also regenerates prismicio-types.d.ts
 ```
+
+`push` and `pull` delete what the other side doesn't have, so commit before running them. The repository and the page routes are in `prismic.config.json`.
 
 ## Terminal
 
