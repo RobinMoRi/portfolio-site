@@ -1,6 +1,8 @@
 // Place names for map points, such as "Södermalm, Stockholm", looked up on
 // the server from OpenStreetMap's Nominatim. Prismic stores only coordinates.
 
+import { logWarning } from "./serverAnalytics";
+
 export type GeoPoint = { lat: number; lng: number };
 
 // Nominatim allows at most one request a second, from a client that names
@@ -41,10 +43,14 @@ async function lookUpPlace({ lat, lng }: GeoPoint): Promise<string | null> {
       signal: AbortSignal.timeout(5000),
       next: { revalidate: CACHE_SECONDS },
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      logWarning("Place lookup failed", { status: response.status });
+      return null;
+    }
     const { address } = (await response.json()) as { address?: Record<string, string> };
     return address ? formatPlace(address) : null;
-  } catch {
+  } catch (error) {
+    logWarning("Place lookup failed", { error: String(error) });
     return null;
   }
 }

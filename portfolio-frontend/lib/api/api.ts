@@ -28,8 +28,23 @@ export async function fetchJson<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`Request to ${url} failed with status ${response.status}`);
+    throw new ApiError(response.status, url);
   }
 
   return (await response.json()) as T;
+}
+
+/**
+ * A request the API answered with an error. The message leaves out the query
+ * string, which can carry a visitor's login ID, so the error is safe to report.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    url: string,
+  ) {
+    const path = url.split("?")[0];
+    super(`Request to ${path} failed with status ${status}`);
+    this.name = "ApiError";
+  }
 }

@@ -1,4 +1,4 @@
-import { track } from "@/lib/analytics";
+import { reportError, track } from "@/lib/analytics";
 import { fetchRepos } from "@/lib/api/github";
 import { readThreadId, saveThreadId } from "@/lib/chatThread";
 import { yearsSince } from "@/lib/format";
@@ -151,7 +151,8 @@ const COMMANDS: Record<string, Command> = {
           if (languages) print.muted(`  ${languages}`);
         });
         print.muted("All of them, with search: `open repos`.");
-      } catch {
+      } catch (error) {
+        reportError(error, "repos_terminal");
         print.error("repos: GitHub didn't answer. Try again in a minute.");
       }
     },
