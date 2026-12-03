@@ -10,10 +10,12 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
 
+import analytics
 import redis.asyncio as redis
 from discord import DiscordApi
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -35,6 +37,7 @@ async def lifespan(_: FastAPI):
     await FastAPILimiter.init(redis_connection)
     yield
     await FastAPILimiter.close()
+    analytics.shutdown()
 
 
 app = FastAPI(
@@ -43,6 +46,13 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+
+@app.exception_handler(Exception)
+async def report_unexpected_error(request: Request, error: Exception):
+    """Sends errors such as Discord or GitHub failing to PostHog's error tracking."""
+    analytics.track_error(error, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 security = HTTPBasic()
 
@@ -119,7 +129,9 @@ async def openapi(username: str = Depends(get_current_username)):
 @thread_router.post("/login", dependencies=[Depends(RateLimiter(times=10, minutes=1))])
 def get_thread_id(login_id: str) -> str:
     api = DiscordApi()
-    return api.get_thread_id_by_login_id(login_id)
+    thread_id = api.get_thread_id_by_login_id(login_id)
+    analytics.track("chat_logged_in")
+    return thread_id
 
 
 @thread_router.get("/key", dependencies=[Depends(RateLimiter(times=10, minutes=1))])
@@ -182,6 +194,7 @@ def init_conversation(data: InitThreadData) -> InitThreadResponse:
     ## Initial message
     api.create_thread_message(message=data.message, thread_id=thread.id)
 
+    analytics.track("chat_thread_created")
     return thread
 
 
@@ -190,9 +203,11 @@ def init_conversation(data: InitThreadData) -> InitThreadResponse:
 )
 def create_thread_message(data: MessageDataResponse):
     api = DiscordApi()
-    return api.create_thread_message(
+    result = api.create_thread_message(
         message=data.message, thread_id=data.thread_id, meta=data.meta
     )
+    analytics.track("chat_message_relayed")
+    return result
 
 
 @thread_router.get(

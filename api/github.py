@@ -2,6 +2,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import analytics
 import requests
 
 GITHUB_API = "https://api.github.com"
@@ -39,6 +40,7 @@ class GithubApi:
         if _cache["repos"] is not None and time.time() - _cache["at"] < CACHE_SECONDS:
             return _cache["repos"]
 
+        started = time.perf_counter()
         repos = self.get_repos()
         with ThreadPoolExecutor(max_workers=8) as pool:
             languages = list(pool.map(self._languages_of, repos))
@@ -46,6 +48,14 @@ class GithubApi:
             repo["languages"] = langs
 
         _cache.update(at=time.time(), repos=repos)
+        analytics.track(
+            "github_repos_loaded",
+            {
+                "repos": len(repos),
+                "without_languages": sum(1 for langs in languages if not langs),
+                "duration_ms": round((time.perf_counter() - started) * 1000),
+            },
+        )
         return repos
 
     def _languages_of(self, repo: dict) -> dict:

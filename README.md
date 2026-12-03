@@ -26,6 +26,13 @@ See [portfolio-frontend/README.md](portfolio-frontend/README.md) for how to upda
 - Hosted at Digital Ocean, DNS at Cloudflare
 - Caddy as ingress, with automatic HTTPS
 
+## Analytics (PostHog)
+
+Both the site and the API send to the same PostHog project in the EU cloud. Neither sets cookies or keeps personal profiles.
+
+- **Site:** page views, clicks, JavaScript errors, and events such as `terminal_command` and `easter_egg_found`. It's on when the GitHub repository variable `POSTHOG_KEY` is set; CI builds it into the site. See `portfolio-frontend/README.md`.
+- **API:** unexpected errors, such as Discord or GitHub failing, go to Error tracking. It also sends `chat_thread_created`, `chat_message_relayed`, `chat_logged_in` and `github_repos_loaded`, the last with the repository count and load time. Events never contain names, emails or message text. It's on when `POSTHOG_KEY=phc_…` is in `/etc/secrets/portfolio.env` on the server.
+
 ## Automatic deploy
 
 Every push to master builds the images, pushes them to Docker Hub, and then deploys them. The `deploy` job logs in to the droplet over SSH and runs `scripts/deploy.sh`, which:
