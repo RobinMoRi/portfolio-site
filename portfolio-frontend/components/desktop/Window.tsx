@@ -21,7 +21,7 @@ type WindowProps = {
  * every window fills the screen.
  */
 export default function Window({ app, headerStart, title, children }: WindowProps) {
-  const { windows, focused, focusApp, closeApp, moveWindow, toggleMaximize } = usePlayground();
+  const { windows, focused, focusApp, closeApp, moveWindow, resizeWindow, toggleMaximize } = usePlayground();
   const ref = useRef<HTMLElement>(null);
   const state = windows[app];
   const info = APP_INFO[app];
@@ -62,13 +62,65 @@ export default function Window({ app, headerStart, title, children }: WindowProp
     header.addEventListener("pointerup", onUp);
   }
 
+  function startResize(event: React.PointerEvent<HTMLElement>, edge: Edge) {
+    const element = ref.current;
+    const parent = element?.offsetParent as HTMLElement | null;
+    if (!element || !parent || state.maximized || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    focusApp(app);
+
+    const start = element.getBoundingClientRect();
+    const bounds = parent.getBoundingClientRect();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let box = { x: start.left - bounds.left, y: start.top - bounds.top, width: start.width, height: start.height };
+
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+
+    function onMove(moveEvent: PointerEvent) {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const right = start.right - bounds.left;
+      const bottom = start.bottom - bounds.top;
+      let { x, y, width, height } = { x: start.left - bounds.left, y: start.top - bounds.top, width: start.width, height: start.height };
+
+      if (edge.includes("e")) width = Math.min(Math.max(start.width + dx, MIN_WIDTH), bounds.width - x);
+      if (edge.includes("s")) height = Math.min(Math.max(start.height + dy, MIN_HEIGHT), bounds.height - y);
+      if (edge.includes("w")) {
+        x = Math.min(Math.max(x + dx, 0), right - MIN_WIDTH);
+        width = right - x;
+      }
+      if (edge.includes("n")) {
+        y = Math.min(Math.max(y + dy, 0), bottom - MIN_HEIGHT);
+        height = bottom - y;
+      }
+
+      box = { x, y, width, height };
+      element!.style.left = `${x}px`;
+      element!.style.top = `${y}px`;
+      element!.style.width = `${width}px`;
+      element!.style.height = `${height}px`;
+    }
+
+    function onUp() {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      resizeWindow(app, { x: box.x, y: box.y }, { width: box.width, height: box.height });
+    }
+
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+  }
+
   const geometry: React.CSSProperties = state.maximized
     ? { left: 0, top: 0, width: "100%", height: "100%" }
     : {
         left: state.position ? `${state.position.x}px` : info.window.left,
         top: state.position ? `${state.position.y}px` : info.window.top,
-        width: `min(${info.window.width}px, calc(100% - 16px))`,
-        height: `min(${info.window.height}px, calc(100% - 16px))`,
+        width: state.size ? `${state.size.width}px` : `min(${info.window.width}px, calc(100% - 16px))`,
+        height: state.size ? `${state.size.height}px` : `min(${info.window.height}px, calc(100% - 16px))`,
       };
 
   return (
@@ -111,9 +163,41 @@ export default function Window({ app, headerStart, title, children }: WindowProp
         </button>
       </header>
       <div className="min-h-0 flex-1">{children}</div>
+
+      {!state.maximized &&
+        EDGES.map((edge) => (
+          <span
+            key={edge}
+            aria-hidden="true"
+            onPointerDown={(event) => startResize(event, edge)}
+            onDoubleClick={(event) => event.stopPropagation()}
+            className={`absolute z-20 touch-none max-sm:hidden ${EDGE_CLASSES[edge]}`}
+          />
+        ))}
     </section>
   );
 }
+
+// ── Resizing ───────────────────────────────────────────────────────────
+// Invisible handles along every edge and corner, a few pixels wide.
+
+const MIN_WIDTH = 320;
+const MIN_HEIGHT = 220;
+
+type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+
+const EDGE_CLASSES: Record<Edge, string> = {
+  n: "top-0 left-3 right-3 h-1.5 cursor-ns-resize",
+  s: "bottom-0 left-3 right-3 h-1.5 cursor-ns-resize",
+  e: "right-0 top-3 bottom-3 w-1.5 cursor-ew-resize",
+  w: "left-0 top-3 bottom-3 w-1.5 cursor-ew-resize",
+  ne: "top-0 right-0 size-3 cursor-nesw-resize",
+  nw: "top-0 left-0 size-3 cursor-nwse-resize",
+  se: "bottom-0 right-0 size-3 cursor-nwse-resize",
+  sw: "bottom-0 left-0 size-3 cursor-nesw-resize",
+};
 
 /** A flat header bar button, such as Back. */
 export function HeaderButton({

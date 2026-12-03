@@ -36,7 +36,7 @@ const KONAMI = [
 function initialWindows(): Windows {
   const windows = {} as Windows;
   for (const app of APPS) {
-    windows[app] = { open: app === "about", z: app === "about" ? 1 : 0, position: null, maximized: false };
+    windows[app] = { open: app === "about", z: app === "about" ? 1 : 0, position: null, size: null, maximized: false };
   }
   return windows;
 }
@@ -77,6 +77,13 @@ export default function Playground({ children }: { children: React.ReactNode }) 
   const moveWindow = useCallback((app: AppId, position: { x: number; y: number }) => {
     setWindows((current) => ({ ...current, [app]: { ...current[app], position } }));
   }, []);
+
+  const resizeWindow = useCallback(
+    (app: AppId, position: { x: number; y: number }, size: { width: number; height: number }) => {
+      setWindows((current) => ({ ...current, [app]: { ...current[app], position, size } }));
+    },
+    [],
+  );
 
   const toggleMaximize = useCallback((app: AppId) => {
     setWindows((current) => ({ ...current, [app]: { ...current[app], maximized: !current[app].maximized } }));
@@ -132,6 +139,7 @@ export default function Playground({ children }: { children: React.ReactNode }) 
       closeApp,
       focusApp,
       moveWindow,
+      resizeWindow,
       toggleMaximize,
       openTerminal,
       closeTerminal,
@@ -151,6 +159,7 @@ export default function Playground({ children }: { children: React.ReactNode }) 
       closeApp,
       focusApp,
       moveWindow,
+      resizeWindow,
       toggleMaximize,
       openTerminal,
       closeTerminal,

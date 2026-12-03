@@ -42,6 +42,8 @@ export type WindowState = {
   z: number;
   /** Position in pixels after the visitor drags it; null keeps the default spot. */
   position: { x: number; y: number } | null;
+  /** Size in pixels after the visitor resizes it; null keeps the default size. */
+  size: { width: number; height: number } | null;
   maximized: boolean;
 };
 
@@ -77,6 +79,7 @@ export type PlaygroundActions = {
   closeApp: (app: AppId) => void;
   focusApp: (app: AppId) => void;
   moveWindow: (app: AppId, position: { x: number; y: number }) => void;
+  resizeWindow: (app: AppId, position: { x: number; y: number }, size: { width: number; height: number }) => void;
   toggleMaximize: (app: AppId) => void;
 
   openTerminal: (via: "keyboard" | "button") => void;
