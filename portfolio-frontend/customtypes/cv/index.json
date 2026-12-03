@@ -1,0 +1,151 @@
+{
+  "format": "custom",
+  "id": "cv",
+  "label": "CV",
+  "repeatable": false,
+  "status": true,
+  "json": {
+    "Main": {
+      "position": {
+        "type": "Text",
+        "config": {
+          "label": "Position",
+          "placeholder": "Under your name, e.g. AI Engineer. Empty: your current job title"
+        }
+      },
+      "address": {
+        "type": "Text",
+        "config": {
+          "label": "Address",
+          "placeholder": "Optional. The CV is public"
+        }
+      },
+      "phone": {
+        "type": "Text",
+        "config": {
+          "label": "Phone",
+          "placeholder": "Optional. The CV is public"
+        }
+      },
+      "summary": {
+        "type": "StructuredText",
+        "config": {
+          "label": "Summary",
+          "placeholder": "A few formal paragraphs",
+          "allowTargetBlank": true,
+          "multi": "paragraph,strong,em,hyperlink,list-item"
+        }
+      },
+      "references": {
+        "type": "Text",
+        "config": {
+          "label": "References",
+          "placeholder": "Available upon request"
+        }
+      }
+    },
+    "Extracurricular": {
+      "extracurricular": {
+        "type": "Group",
+        "config": {
+          "label": "Extracurricular activities",
+          "repeat": true,
+          "fields": {
+            "org": {
+              "type": "Text",
+              "config": {
+                "label": "Organisation",
+                "placeholder": "Moment, KTH"
+              }
+            },
+            "title": {
+              "type": "Text",
+              "config": {
+                "label": "Role",
+                "placeholder": "Head of Sales"
+              }
+            },
+            "location": {
+              "type": "Text",
+              "config": {
+                "label": "Location",
+                "placeholder": "Stockholm, Sweden"
+              }
+            },
+            "start": {
+              "type": "Date",
+              "config": {
+                "label": "Start",
+                "placeholder": ""
+              }
+            },
+            "end": {
+              "type": "Date",
+              "config": {
+                "label": "End",
+                "placeholder": ""
+              }
+            },
+            "description": {
+              "type": "StructuredText",
+              "config": {
+                "label": "Description",
+                "placeholder": "Bullet points",
+                "allowTargetBlank": true,
+                "multi": "paragraph,strong,em,hyperlink,list-item"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Courses and skills": {
+      "courses": {
+        "type": "Group",
+        "config": {
+          "label": "Certifications and courses",
+          "repeat": true,
+          "fields": {
+            "label": {
+              "type": "Text",
+              "config": {
+                "label": "Label",
+                "placeholder": "Harvard X"
+              }
+            },
+            "items": {
+              "type": "Text",
+              "config": {
+                "label": "Items",
+                "placeholder": "Machine Learning, R Basics, Visualization"
+              }
+            }
+          }
+        }
+      },
+      "skills": {
+        "type": "Group",
+        "config": {
+          "label": "Skills",
+          "repeat": true,
+          "fields": {
+            "label": {
+              "type": "Text",
+              "config": {
+                "label": "Label",
+                "placeholder": "Back-end"
+              }
+            },
+            "items": {
+              "type": "Text",
+              "config": {
+                "label": "Items",
+                "placeholder": "Python, FastAPI, Django, PostgreSQL"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
