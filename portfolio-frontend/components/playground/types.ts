@@ -29,6 +29,10 @@ export type TerminalEntry = {
   links: LinkItem[];
 };
 
+export const SECTIONS = ["now", "work", "experience", "contact"] as const;
+
+export type Section = (typeof SECTIONS)[number];
+
 export type Accent = "ember" | "matrix" | "ocean" | "mono" | "sakura";
 
 export const ACCENTS: Accent[] = ["ember", "matrix", "ocean", "mono", "sakura"];
@@ -43,4 +47,6 @@ export type PlaygroundActions = {
   crash: () => void;
   setAccent: (accent: Accent) => void;
   accent: Accent;
+  section: Section;
+  showSection: (section: Section) => void;
 };

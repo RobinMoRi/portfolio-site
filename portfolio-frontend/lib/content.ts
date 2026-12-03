@@ -20,7 +20,8 @@ export type HomeContent = {
   headline: string;
   intro: prismic.RichTextField;
   location: string;
-  avatar: { url: string; alt: string };
+  /** Null until an avatar is uploaded to the Home document. */
+  avatar: prismic.FilledImageFieldImage | null;
   email: string;
   cvUrl: string;
   links: LinkItem[];
@@ -48,7 +49,7 @@ export type Project = {
   end: string | null;
   description: prismic.RichTextField;
   summary: string;
-  image: { url: string; alt: string } | null;
+  image: prismic.FilledImageFieldImage | null;
   links: LinkItem[];
 };
 
@@ -70,10 +71,19 @@ export async function getSiteContent(): Promise<SiteContent> {
   ]);
 
   const mappedExperiences = experiences.map(toExperience).sort(byMostRecent);
+  const work = mappedExperiences.filter((item) => item.kind === "work");
+  const current = work.find((item) => item.active);
+
+  // Without a headline in Prismic, the current job is the headline.
+  const headline = home.headline || (current ? `${current.title} at ${current.org}` : "");
 
   return {
-    home,
-    work: mappedExperiences.filter((item) => item.kind === "work"),
+    home: {
+      ...home,
+      headline,
+      meta: { ...home.meta, description: home.meta.description || headline },
+    },
+    work,
     education: mappedExperiences.filter((item) => item.kind === "education"),
     projects: projects.map(toProject).sort(byMostRecent),
   };
@@ -105,9 +115,7 @@ async function getHome(
     headline: data.headline || DEFAULT_HOME.headline,
     intro: prismic.isFilled.richText(data.intro) ? data.intro : DEFAULT_HOME.intro,
     location: data.location || DEFAULT_HOME.location,
-    avatar: prismic.isFilled.image(data.avatar)
-      ? { url: data.avatar.url, alt: data.avatar.alt ?? DEFAULT_HOME.avatar.alt }
-      : DEFAULT_HOME.avatar,
+    avatar: prismic.isFilled.image(data.avatar) ? data.avatar : DEFAULT_HOME.avatar,
     email: data.email || DEFAULT_HOME.email,
     cvUrl: prismic.asLink(data.cv) ?? DEFAULT_HOME.cvUrl,
     links: links.length > 0 ? links : DEFAULT_HOME.links,
@@ -168,9 +176,7 @@ function toProject(document: prismic.Content.SideprojectDocument): Project {
     end: data.end,
     description: data.description,
     summary: firstSentence(prismic.asText(data.description)),
-    image: prismic.isFilled.image(data.image)
-      ? { url: data.image.url, alt: data.image.alt ?? "" }
-      : null,
+    image: prismic.isFilled.image(data.image) ? data.image : null,
     links,
   };
 }

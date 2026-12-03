@@ -7,7 +7,7 @@ import { track } from "@/lib/analytics";
 import ChatPanel from "./ChatPanel";
 import { Crash, Drone, Platoon } from "./Eggs";
 import Terminal from "./Terminal";
-import type { Accent, PlaygroundActions, TerminalData } from "./types";
+import type { Accent, PlaygroundActions, Section, TerminalData } from "./types";
 
 const PlaygroundContext = createContext<PlaygroundActions | null>(null);
 
@@ -40,8 +40,8 @@ type PlaygroundProps = {
 };
 
 /**
- * Holds everything interactive on the page: the terminal, the chat and the
- * easter eggs. The static content is rendered as children.
+ * Holds everything interactive on the page: the visible section, the
+ * terminal, the chat and the easter eggs.
  */
 export default function Playground({ data, children }: PlaygroundProps) {
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -50,6 +50,7 @@ export default function Playground({ data, children }: PlaygroundProps) {
   const [cruise, setCruise] = useState(false);
   const [crashing, setCrashing] = useState(false);
   const [accent, setAccentState] = useState<Accent>("ember");
+  const [section, setSection] = useState<Section>("now");
   const cruiseRef = useRef(false);
 
   const openTerminal = useCallback((via: "keyboard" | "button") => {
@@ -91,8 +92,19 @@ export default function Playground({ data, children }: PlaygroundProps) {
   }, []);
 
   const actions = useMemo<PlaygroundActions>(
-    () => ({ openTerminal, closeTerminal, openChat, launchDrone, toggleCruise, crash, setAccent, accent }),
-    [openTerminal, closeTerminal, openChat, launchDrone, toggleCruise, crash, setAccent, accent],
+    () => ({
+      openTerminal,
+      closeTerminal,
+      openChat,
+      launchDrone,
+      toggleCruise,
+      crash,
+      setAccent,
+      accent,
+      section,
+      showSection: setSection,
+    }),
+    [openTerminal, closeTerminal, openChat, launchDrone, toggleCruise, crash, setAccent, accent, section],
   );
 
   useTerminalShortcut(terminalOpen || chat.open, openTerminal);

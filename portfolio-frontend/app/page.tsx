@@ -1,12 +1,8 @@
 import * as prismic from "@prismicio/client";
 
-import ExperienceList from "@/components/ExperienceList";
-import Footer from "@/components/Footer";
-import Hero from "@/components/Hero";
-import Now from "@/components/Now";
 import Playground from "@/components/playground/Playground";
 import type { TerminalData, TerminalEntry } from "@/components/playground/types";
-import Projects from "@/components/Projects";
+import Stage from "@/components/stage/Stage";
 import { getSiteContent, type Experience, type Project, type SiteContent } from "@/lib/content";
 import { formatPeriod } from "@/lib/format";
 
@@ -15,17 +11,10 @@ export const revalidate = 3600;
 
 export default async function Home() {
   const content = await getSiteContent();
-  const { home, work, education, projects } = content;
 
   return (
     <Playground data={toTerminalData(content)}>
-      <main className="mx-auto max-w-2xl px-6">
-        <Hero home={home} />
-        <Now current={work.find((job) => job.active)} />
-        <Projects projects={projects} />
-        <ExperienceList work={work} education={education} />
-        <Footer home={home} />
-      </main>
+      <Stage content={content} />
     </Playground>
   );
 }

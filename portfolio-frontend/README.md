@@ -1,6 +1,6 @@
 # romori.dev frontend
 
-A one-page portfolio built with Next.js and Prismic, with a terminal and a few easter eggs.
+A single-screen portfolio built with Next.js and Prismic: your first name in huge type that reacts to the cursor, a dot field behind it, and one panel with four tabs (now, work, experience, contact). It also has a terminal and a few easter eggs.
 
 ## Update content
 
@@ -10,10 +10,14 @@ All content lives in Prismic. Publishing a document updates the site, with no co
 |---|---|
 | Name, headline, intro, links, email, CV, SEO text | **Home** (single document) |
 | Terminal greeting and extra commands | **Home → Terminal** tab |
-| "Now", Experience and Education | **ReusableExperience** documents. Tag a document `education` to list it under Education. The job with no end date is shown under "Now". |
-| Selected work | **SideProject** documents |
+| Now, and the Experience tab | **ReusableExperience** documents. Tag a document `education` to list it under Education. The job with no end date is shown under Now. |
+| Work tab | **SideProject** documents |
 
-Fields left empty on **Home** fall back to the defaults in `lib/defaults.ts`. Until a **Home** document is published, the page uses those defaults.
+Until a **Home** document is published, and for fields left empty there:
+
+- **Headline:** your current job, such as "AI Engineer at Odevo".
+- **Intro:** left out.
+- **Email, links and CV:** the values in `lib/defaults.ts`, which the old site had in its code.
 
 ### Add a terminal command without code
 
@@ -41,7 +45,9 @@ npm run slicemachine
 
 ## Terminal
 
-Press `` ` `` or `§` anywhere on the page, or use the link in the footer. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`.
+Press `` ` `` or `§` anywhere on the page, or use the `>_ terminal` link in the bottom corner. The commands are in `components/playground/commands.ts`. Type `help` for the public ones; the easter eggs are listed in `cat .secrets`. `cd work` (or `now`, `experience`, `contact`) switches the panel.
+
+Keys 1–4 switch the tabs too.
 
 ## Analytics
 

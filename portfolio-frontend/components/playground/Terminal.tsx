@@ -167,7 +167,7 @@ export default function Terminal({ open, data }: TerminalProps) {
         if (event.target === dialogRef.current) actions.closeTerminal();
         else inputRef.current?.focus();
       }}
-      className="console-drop m-0 h-[min(70dvh,560px)] max-h-none w-full max-w-none border-0 border-b border-line bg-surface/95 p-0 font-mono text-[13px] text-fg shadow-2xl shadow-black/60 backdrop-blur-md open:flex open:flex-col"
+      className="console-drop fixed inset-x-0 top-0 bottom-auto m-0 h-[min(70dvh,560px)] max-h-none w-full max-w-none border-0 border-b border-line bg-surface/95 p-0 font-mono text-[13px] text-fg shadow-2xl shadow-black/60 backdrop-blur-md open:flex open:flex-col"
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-faint">
         <span>romori.dev — terminal</span>

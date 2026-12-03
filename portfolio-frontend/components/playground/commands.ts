@@ -2,7 +2,15 @@ import { track } from "@/lib/analytics";
 import { fetchRepos } from "@/lib/api/github";
 import { yearsSince } from "@/lib/format";
 
-import { ACCENTS, type Accent, type PlaygroundActions, type TerminalData, type TerminalEntry } from "./types";
+import {
+  ACCENTS,
+  SECTIONS,
+  type Accent,
+  type PlaygroundActions,
+  type Section,
+  type TerminalData,
+  type TerminalEntry,
+} from "./types";
 
 // ── Output ─────────────────────────────────────────────────────────────
 
@@ -295,11 +303,16 @@ const COMMANDS: Record<string, Command> = {
   },
 
   cd: {
-    description: "",
-    hidden: true,
-    run: (args, { print }) => {
-      if (!args[0] || args[0] === "~") return;
-      print.muted(`This is a one-page site, so there's nowhere to go. Try \`ls ${args[0]}\` instead.`);
+    description: `jump to a section (${SECTIONS.join(", ")})`,
+    run: (args, { print, actions }) => {
+      const target = (args[0] ?? "").replace(/\/$/, "").toLowerCase();
+      if (!target || target === "~") return;
+      const section = SECTION_ALIASES[target] ?? target;
+      if (!SECTIONS.includes(section as Section)) {
+        return print.error(`cd: ${target}: no such section. Try ${SECTIONS.join(", ")}.`);
+      }
+      actions.showSection(section as Section);
+      actions.closeTerminal();
     },
   },
 
@@ -308,6 +321,12 @@ const COMMANDS: Record<string, Command> = {
     hidden: true,
     run: (_args, { print }) => print.muted("↑ ↑ ↓ ↓ ← → ← → B A. Try it on the page, not in here."),
   },
+};
+
+const SECTION_ALIASES: Record<string, Section> = {
+  projects: "work",
+  education: "experience",
+  "..": "now",
 };
 
 const ALIASES: Record<string, string> = {
