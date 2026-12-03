@@ -33,7 +33,7 @@ The API generates the CV as a PDF from the content in Prismic, at `/api/v1/cv.pd
 - **Content:** jobs, degrees and projects are shared with the site. Each has a **CV** tab in Prismic for formal wording, which falls back to the site text. What only the CV has, such as the summary and the skills table, is in the `cv` document.
 - **Layout:** `api/cv/template/cv.typ`, a [Typst](https://typst.app) redrawing of the Awesome-CV LaTeX template. Typst comes as a Python package, so the API needs nothing else installed. The fonts are bundled in `api/cv/fonts`.
 - **Updates:** the API checks Prismic once a minute and rebuilds the PDF after a publish.
-- **Length:** at most two pages. Preview the CV and check its length with:
+- **Length:** two pages if possible, three at most. Preview the CV and check its length with:
 
   ```sh
   cd api

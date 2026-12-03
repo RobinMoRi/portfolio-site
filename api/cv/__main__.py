@@ -6,7 +6,7 @@ Builds the CV as a PDF from Prismic, for checking changes before they go live.
     python -m cv build --data cv.json    # content from a file
     python -m cv build --dump cv.json    # also save the content it used
 
-Run it from the api/ folder. It fails if the CV is longer than two pages.
+Run it from the api/ folder. It fails if the CV is longer than three pages.
 """
 
 from __future__ import annotations

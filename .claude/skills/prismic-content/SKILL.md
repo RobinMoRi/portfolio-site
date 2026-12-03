@@ -46,7 +46,7 @@ After publishing:
 
 ## Checking the CV
 
-The CV must fit on **two A4 pages**. Before presenting a release that touches CV content, build it and check:
+The CV should fit on **two A4 pages**, and must not go past **three**. Before presenting a release that touches CV content, build it and check:
 
 ```sh
 cd api
@@ -56,7 +56,7 @@ PRISMIC_ACCESS_TOKEN=<token> uv run --no-project --python 3.11 --with-requiremen
 
 - Without `--ref` it builds from the published content, and no token is needed.
 - A release's ref comes from the Prismic API with an access token. Ask the user for one if you need to preview a release.
-- It prints the page count and fails when there are more than two pages. Shorten the formal bullets until it fits.
+- It prints the page count and fails when there are more than three pages. If it's over two, say so and suggest what to shorten; if it fails, shorten the formal bullets until it fits.
 - Read the PDF to check the result.
 
 The layout lives in `api/cv/template/cv.typ`, a Typst redrawing of the Awesome-CV LaTeX template. Content shaping lives in `api/cv/content.py`. Change the template only when the user asks for a layout change.

@@ -12,7 +12,8 @@ HERE = Path(__file__).parent
 TEMPLATE = HERE / "template" / "cv.typ"
 FONTS = HERE / "fonts"
 
-MAX_PAGES = 2
+# Aim for two pages; three is the most the CV may grow to.
+MAX_PAGES = 3
 
 
 def render(cv: dict[str, Any]) -> tuple[bytes, int]:
