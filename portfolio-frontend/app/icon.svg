@@ -9,45 +9,50 @@
 
     <!-- Zoomed in a little, so the face reads at tab size -->
     <g transform="translate(-4.8 -3.5) scale(1.15)">
-      <!-- Olive jacket -->
-      <path d="M2 64c0-10 8-16 19-17.6l5-.4h12l5 .4C54 48 62 54 62 64z" fill="#5d5b3c"/>
-      <!-- Beige crew-neck t-shirt -->
-      <path d="M24.5 46.2h15l-2.5 17.8H27z" fill="#e2cca9"/>
-      <path d="M26.4 46.2c1.4 2.6 3.4 3.8 5.6 3.8s4.2-1.2 5.6-3.8z" fill="#d49a7b"/>
-      <!-- Jacket lapels -->
-      <path d="M24.5 46.2l-5.3 3.4 3.6 10.4 4.9-11.2z" fill="#4a492f"/>
-      <path d="M39.5 46.2l5.3 3.4-3.6 10.4-4.9-11.2z" fill="#4a492f"/>
+      <!-- Beige crew-neck t-shirt, between the jacket fronts -->
+      <path d="M25 47.5h14l-1.5 16.5h-11z" fill="#e2cca9"/>
 
-      <!-- Neck -->
-      <path d="M27 38h10v8.2c-1.6 2.4-3.3 3.6-5 3.6s-3.4-1.2-5-3.6z" fill="#dba184"/>
+      <!-- Neck: its rounded base sits inside the t-shirt, so the crew neck shows around it -->
+      <path d="M27.5 37v10.5c1.5 2.5 3 3.5 4.5 3.5s3-1 4.5-3.5V37z" fill="#dba184"/>
 
-      <!-- Ears -->
-      <ellipse cx="20.7" cy="29.5" rx="2.1" ry="3.3" fill="#e8b192"/>
-      <ellipse cx="43.3" cy="29.5" rx="2.1" ry="3.3" fill="#e8b192"/>
+      <!-- Olive jacket: both fronts start exactly where the t-shirt starts -->
+      <path d="M3 64c0-9.5 7.5-15 18-16.2l4-.3 1.5 16.5z" fill="#5d5b3c"/>
+      <path d="M61 64c0-9.5-7.5-15-18-16.2l-4-.3-1.5 16.5z" fill="#5d5b3c"/>
+      <!-- Lapels, hinged at the same two points -->
+      <path d="M25 47.5l-5 3 4 9.5 2.2-8z" fill="#4a492f"/>
+      <path d="M39 47.5l5 3-4 9.5-2.2-8z" fill="#4a492f"/>
 
-      <!-- Face -->
-      <path d="M21.2 26.5C21.2 18.6 25.8 14 32 14s10.8 4.6 10.8 12.5v4.5c0 8.4-5 14.2-10.8 14.2S21.2 39.4 21.2 31z" fill="#efbd9d"/>
+      <!-- Ears, behind the face -->
+      <ellipse cx="21.2" cy="30" rx="2" ry="3.2" fill="#e8b192"/>
+      <ellipse cx="42.8" cy="30" rx="2" ry="3.2" fill="#e8b192"/>
 
-      <!-- Light stubble: jaw, chin and upper lip -->
-      <path d="M21.4 31.4c.7 8.2 5.2 13.8 10.6 13.8s9.9-5.6 10.6-13.8c-1.7 3.5-4.6 5.4-10.6 5.4s-8.9-1.9-10.6-5.4z" fill="#7d5b47" opacity="0.26"/>
-      <path d="M28.4 36.9c1.1-.9 2.3-1.2 3.6-1.2s2.5.3 3.6 1.2c-1.1.4-2.3.6-3.6.6s-2.5-.2-3.6-.6z" fill="#7d5b47" opacity="0.32"/>
+      <!-- Face. Its jaw curve below y=31 is reused exactly by the beard. -->
+      <path d="M21.5 27c0-7.5 4.5-12 10.5-12s10.5 4.5 10.5 12v4c0 8.5-5 14-10.5 14s-10.5-5.5-10.5-14z" fill="#efbd9d"/>
 
-      <!-- Short dark-brown hair: close at the sides, a little lift and texture on top -->
-      <path d="M21 28.2c-.9-5.4-.6-10.2 1.6-13.6 1.7-2.7 4.1-4.4 6.9-5.1 1.1-.9 2.6-1.3 4-1.1 1.2-.5 2.7-.5 3.9.1 2.9.8 5 2.6 6.1 5.1 1.4 3.2 1.4 8.2.3 14.6-.5-3.6-1.3-6.4-2.6-8.1-.8.4-1.9.4-2.9 0-1-.4-2.1-1.3-3.1-1.6-1.5.6-3.1.6-4.6.1-1.7-.6-3.4-.4-4.8.6-1.9 1.4-3.6 4.1-4.8 8z" fill="#3b2a20"/>
-      <!-- Two darker tufts swept up and to the right -->
-      <path d="M28.6 13.6c1.6-2 3.9-3.1 6.4-3.1-1.3 1-2.2 2.2-2.7 3.6-1.2-.5-2.5-.6-3.7-.5z" fill="#2c1f17"/>
-      <path d="M35.4 14.2c1.4-1.5 3.2-2.3 5.1-2.3-.8.9-1.3 2-1.5 3.3-1.1-.6-2.3-1-3.6-1z" fill="#2c1f17"/>
+      <!-- Light stubble: from the cheeks down to the jaw line, plus the upper lip.
+           One group opacity, so where they overlap it doesn't get darker. -->
+      <g fill="#7d5b47" opacity="0.3">
+        <path d="M21.5 31c2.5 4.5 6.5 6 10.5 6s8-1.5 10.5-6c0 8.5-5 14-10.5 14s-10.5-5.5-10.5-14z"/>
+        <path d="M28.5 38c1-1.2 2.3-1.6 3.5-1.4 1.2-.2 2.5.2 3.5 1.4-1.2.4-2.4.5-3.5.4-1.1.1-2.3 0-3.5-.4z"/>
+      </g>
+
+      <!-- Short dark-brown hair, hugging the skull: a small lift on top, short
+           sideburns down to the ears, and the hairline across the forehead -->
+      <path d="M20.6 27c-.6-9.2 3.9-15.7 11.4-15.7s12 6.5 11.4 15.7h-.9c-.3-3.8-1.5-6.3-4-7.4-2.4.8-4.4.6-6.5-.1-2.4.9-4.8 1-7-.1-2.2 1.2-3.3 3.9-3.5 7.6z" fill="#3b2a20"/>
+      <!-- Two darker strands swept up and to the right -->
+      <path d="M27.4 15.2c1.9-1.8 4.6-2.6 7.6-2.2-1.9.7-3.4 1.8-4.3 3.2-1-.6-2.1-.9-3.3-1z" fill="#2c1f17"/>
+      <path d="M34.4 15.8c1.5-1.2 3.3-1.6 5-1.2-1.2.6-2.1 1.4-2.6 2.4-.7-.6-1.5-1-2.4-1.2z" fill="#2c1f17"/>
 
       <!-- Brows -->
-      <path d="M24.9 26.4c1.5-.9 3.4-1 5-.3v.9c-1.6-.5-3.3-.4-5 .3z" fill="#3b2a20"/>
-      <path d="M39.1 26.4c-1.5-.9-3.4-1-5-.3v.9c1.6-.5 3.3-.4 5 .3z" fill="#3b2a20"/>
+      <path d="M25.3 26.6c1.5-.9 3.3-1 4.9-.3v.9c-1.6-.5-3.3-.4-4.9.3z" fill="#3b2a20"/>
+      <path d="M38.7 26.6c-1.5-.9-3.3-1-4.9-.3v.9c1.6-.5 3.3-.4 4.9.3z" fill="#3b2a20"/>
       <!-- Eyes -->
-      <ellipse cx="27.5" cy="29.4" rx="1.2" ry="1.3" fill="#2a1f19"/>
-      <ellipse cx="36.5" cy="29.4" rx="1.2" ry="1.3" fill="#2a1f19"/>
+      <ellipse cx="27.7" cy="29.5" rx="1.15" ry="1.25" fill="#2a1f19"/>
+      <ellipse cx="36.3" cy="29.5" rx="1.15" ry="1.25" fill="#2a1f19"/>
       <!-- Nose shadow -->
-      <path d="M32.6 30.6l.9 3.6c.1.6-.4 1.1-1 1.1h-1.3c.6-.2.9-.6.8-1.1z" fill="#d99f80"/>
+      <path d="M32.5 30.8l.8 3.4c.1.6-.4 1-1 1h-1.1c.6-.2.9-.5.8-1z" fill="#d99f80"/>
       <!-- Small smile -->
-      <path d="M29.6 39.4c.8.6 1.6.9 2.4.9s1.6-.3 2.4-.9c-.3 1-1.2 1.7-2.4 1.7s-2.1-.7-2.4-1.7z" fill="#a65e48"/>
+      <path d="M29.8 40.3c.7.5 1.4.8 2.2.8s1.5-.3 2.2-.8c-.3.9-1.1 1.5-2.2 1.5s-1.9-.6-2.2-1.5z" fill="#a65e48"/>
     </g>
   </g>
 </svg>
