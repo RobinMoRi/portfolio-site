@@ -176,7 +176,7 @@ def get_thread_message(thread_id: str, exclude_meta: bool = True) -> list[Messag
 @github_router.get("/repos", dependencies=[Depends(RateLimiter(times=10, minutes=1))])
 def get_gh_repos():
     api = GithubApi()
-    return api.get_repos()
+    return api.get_repos_with_languages()
 
 
 discord_router.include_router(thread_router)

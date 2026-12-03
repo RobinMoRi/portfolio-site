@@ -10,6 +10,8 @@ export type Repo = {
   language: string | null;
   stargazers_count: number;
   fork: boolean;
+  /** Bytes of code per language, from the API. */
+  languages?: Record<string, number>;
 };
 
 /** Public repositories, newest first. Used by the Repositories app and the terminal's `repos`. */

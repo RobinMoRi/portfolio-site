@@ -1,5 +1,15 @@
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
+
+GITHUB_API = "https://api.github.com"
+
+# The repository list with languages changes rarely, and building it takes one
+# GitHub call per repository, so it's kept for an hour.
+CACHE_SECONDS = 60 * 60
+_cache: dict = {"at": 0.0, "repos": None}
 
 
 class GithubApi:
@@ -12,10 +22,7 @@ class GithubApi:
         }
 
     def _get(self, url: str):
-        res = requests.get(
-            url=url,
-            headers=self.headers,
-        )
+        res = requests.get(url=url, headers=self.headers, timeout=10)
         res.raise_for_status()
         return res.json()
 
@@ -23,6 +30,31 @@ class GithubApi:
         # Only public repositories the token's owner owns: the token can see
         # private ones too, and this list is shown on the site.
         return self._get(
-            "https://api.github.com/user/repos"
+            f"{GITHUB_API}/user/repos"
             "?visibility=public&affiliation=owner&sort=created&per_page=100"
         )
+
+    def get_repos_with_languages(self):
+        """The public repositories, each with a `languages` map of bytes per language."""
+        if _cache["repos"] is not None and time.time() - _cache["at"] < CACHE_SECONDS:
+            return _cache["repos"]
+
+        repos = self.get_repos()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            languages = list(pool.map(self._languages_of, repos))
+        for repo, langs in zip(repos, languages):
+            repo["languages"] = langs
+
+        _cache.update(at=time.time(), repos=repos)
+        return repos
+
+    def _languages_of(self, repo: dict) -> dict:
+        # The URL comes from GitHub's own response, never from a visitor, and
+        # must point at GitHub's API before the token is sent along.
+        url = repo.get("languages_url", "")
+        if not url.startswith(f"{GITHUB_API}/repos/"):
+            return {}
+        try:
+            return self._get(url)
+        except requests.RequestException:
+            return {}

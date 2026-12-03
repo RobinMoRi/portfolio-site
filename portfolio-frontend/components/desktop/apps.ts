@@ -39,7 +39,7 @@ export const APP_INFO: Record<AppId, AppInfo> = {
   repos: {
     name: "Repositories",
     icon: ReposIcon,
-    window: { width: 640, height: 500, left: "calc(50% - 260px)", top: "8%" },
+    window: { width: 680, height: 660, left: "calc(50% - 280px)", top: "5%" },
   },
   terminal: {
     name: "Terminal",
