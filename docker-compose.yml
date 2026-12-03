@@ -1,6 +1,8 @@
 services:
   frontend-prod:
     image: romori1993/portfolio-site-frontend-deploy:latest
+    # Back up after a crash or a reboot of the droplet.
+    restart: unless-stopped
     expose:
       - "8000"
     environment:
@@ -14,6 +16,7 @@ services:
 
   api-prod:
     image: romori1993/portfolio-site-api-deploy:latest
+    restart: unless-stopped
     expose:
       - "8080"
     env_file:
