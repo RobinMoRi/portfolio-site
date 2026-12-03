@@ -20,8 +20,12 @@ export default function SettingsApp({ content }: { content: SiteContent }) {
 
   return (
     <Window app="settings">
-      <div className="flex h-full">
-        <nav aria-label="Settings" className="flex w-40 shrink-0 flex-col gap-0.5 bg-headerbar/60 p-2 text-sm sm:w-48">
+      {/* On phones the pages sit as tabs along the top; on wider screens, in a sidebar. */}
+      <div className="flex h-full flex-col sm:flex-row">
+        <nav
+          aria-label="Settings"
+          className="flex shrink-0 flex-row gap-1 bg-headerbar/60 p-2 text-sm sm:w-48 sm:flex-col sm:gap-0.5"
+        >
           {(["appearance", "about"] as const).map((name) => (
             <button
               key={name}
@@ -36,7 +40,7 @@ export default function SettingsApp({ content }: { content: SiteContent }) {
             </button>
           ))}
         </nav>
-        <div className="min-w-0 flex-1 overflow-y-auto bg-bg px-6 py-5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg px-5 py-5 sm:px-6">
           {page === "appearance" ? <Appearance /> : <About content={content} />}
         </div>
       </div>
@@ -52,7 +56,7 @@ function Appearance() {
     <div className="flex flex-col gap-6">
       <div>
         <h3 className="mb-2 text-[13px] font-bold">Style</h3>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
           <StyleCard label="Default" light onClick={() => setLightTried(true)} />
           <StyleCard label="Dark" selected />
         </div>
