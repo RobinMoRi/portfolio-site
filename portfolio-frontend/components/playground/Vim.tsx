@@ -2,9 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// A small vim inside the terminal: normal, insert and command-line modes, the
-// intro screen, tildes and a status line. It edits nothing for real; the
-// point is the classic joke of getting out, which takes `:q` like the real thing.
+import {
+  backspace,
+  type Buffer,
+  clamp,
+  firstNonBlank,
+  insertText,
+  joinLines,
+  motion,
+  operate,
+  operateLines,
+  paste,
+  type Register,
+  splitLine,
+} from "./vimBuffer";
+
+// A small vim inside the terminal: normal, insert and command-line modes, with
+// vim's motions, operators, counts, registers and undo (the rules are in
+// vimBuffer.ts). It saves nothing; getting out takes `:q`, like the real thing.
 
 type Mode = "normal" | "insert" | "command";
 
@@ -29,32 +44,71 @@ const INTRO = [
 ];
 
 const QUIT_COMMANDS = new Set(["q", "quit", "wq", "x", "xit", "exit", "qa", "wqa", "xa"]);
+const HISTORY_LIMIT = 100;
 
 export default function Vim({ file, focused, onQuit }: VimProps) {
   const screenRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>("normal");
-  const [lines, setLines] = useState<string[]>([""]);
+  const [buffer, setBuffer] = useState<Buffer>({ lines: [""], cursor: { row: 0, col: 0 } });
   const [command, setCommand] = useState("");
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(
     file ? { text: `"${file}" [New]` } : null,
   );
   const [modified, setModified] = useState(false);
-  const [pendingZ, setPendingZ] = useState(false);
+  // Keys typed so far in normal mode that don't make a command yet, such as "2d" or "g".
+  const [pending, setPending] = useState("");
+  const register = useRef<Register>({ text: [""], linewise: false });
+  const undo = useRef<Buffer[]>([]);
+  const redo = useRef<Buffer[]>([]);
+  // The column j and k aim for, as in vim, so moving through a short line doesn't lose it.
+  const wantCol = useRef(0);
 
   useEffect(() => {
     if (focused) screenRef.current?.focus();
   }, [focused]);
 
+  const { lines, cursor } = buffer;
   const showIntro = !file && !modified && lines.length === 1 && lines[0] === "" && mode !== "insert";
 
-  function run(input: string) {
+  /** Applies an edit, remembering the old text for `u`. */
+  function edit(next: Buffer) {
+    undo.current = [...undo.current.slice(-HISTORY_LIMIT), buffer];
+    redo.current = [];
+    setModified(true);
+    setBuffer({ lines: next.lines, cursor: clamp(next.lines, next.cursor) });
+    wantCol.current = next.cursor.col;
+  }
+
+  function moveTo(next: Buffer["cursor"], vertical = false) {
+    const target = vertical ? { row: next.row, col: wantCol.current } : next;
+    setBuffer({ lines, cursor: clamp(lines, target) });
+    if (!vertical) wantCol.current = clamp(lines, target).col;
+  }
+
+  /** A change while typing in insert mode: part of the undo step startInsert made. */
+  function type(next: Buffer) {
+    setModified(true);
+    setBuffer({ lines: next.lines, cursor: clamp(next.lines, next.cursor, true) });
+  }
+
+  function startInsert(next: Buffer = buffer) {
+    // One undo step for the whole insert, like vim.
+    undo.current = [...undo.current.slice(-HISTORY_LIMIT), buffer];
+    redo.current = [];
+    setBuffer({ lines: next.lines, cursor: clamp(next.lines, next.cursor, true) });
+    setMessage(null);
+    setMode("insert");
+  }
+
+  function runCommandLine(input: string) {
     const name = input.trim();
     if (!name) return;
+    if (/^\d+$/.test(name)) return moveTo({ row: Number(name) - 1, col: firstNonBlank(lines[Math.min(Number(name), lines.length) - 1] ?? "") });
     const force = name.endsWith("!");
     const base = force ? name.slice(0, -1) : name;
 
     if (base === "help" || base === "h") {
-      return setMessage({ text: "Help is on the way. In the meantime: :q gets you out." });
+      return setMessage({ text: "hjkl to move, i to type, Esc to stop, dd to delete a line, u to undo, :q to quit." });
     }
     if (base === "w" || base === "write") {
       if (!file) return setMessage({ text: "E32: No file name", error: true });
@@ -72,75 +126,180 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
     setMessage({ text: `E492: Not an editor command: ${name}`, error: true });
   }
 
+  function onInsertKey(key: string) {
+    if (key === "Escape") {
+      setMode("normal");
+      setBuffer({ lines, cursor: clamp(lines, { row: cursor.row, col: cursor.col - 1 }) });
+      return;
+    }
+    if (key === "Enter") return type(splitLine(buffer));
+    if (key === "Backspace") return type(backspace(buffer));
+    if (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown") {
+      const move = motion({ ArrowLeft: "h", ArrowRight: "l", ArrowUp: "k", ArrowDown: "j" }[key], buffer, 1, false)!;
+      return setBuffer({ lines, cursor: clamp(lines, move.to, true) });
+    }
+    const text = key === "Tab" ? "    " : key.length === 1 ? key : "";
+    if (text) type(insertText(buffer, text));
+  }
+
+  function onCommandKey(key: string) {
+    if (key === "Escape") {
+      setCommand("");
+      return setMode("normal");
+    }
+    if (key === "Enter") {
+      const entered = command;
+      setCommand("");
+      setMode("normal");
+      return runCommandLine(entered);
+    }
+    if (key === "Backspace") {
+      if (!command) return setMode("normal");
+      return setCommand((current) => current.slice(0, -1));
+    }
+    if (key.length === 1) setCommand((current) => current + key);
+  }
+
+  function onNormalKey(key: string) {
+    // Counts: 3dd, d2w, 10j. A 0 on its own is the "start of line" motion.
+    if (/^[1-9]$/.test(key) || (key === "0" && /\d$/.test(pending))) return setPending(pending + key);
+    if (pending.endsWith("r")) {
+      setPending("");
+      if (key.length !== 1 || cursor.col >= lines[cursor.row].length) return;
+      const line = lines[cursor.row];
+      return edit({ lines: lines.map((l, i) => (i === cursor.row ? line.slice(0, cursor.col) + key + line.slice(cursor.col + 1) : l)), cursor });
+    }
+
+    const parts = /^(\d*)([dcy]?)(\d*)(g?)$/.exec(pending) ?? ["", "", "", "", ""];
+    const [, first, operator, second, g] = parts;
+    const count = (Number(first) || 1) * (Number(second) || 1);
+    const explicit = Boolean(first || second);
+    const keyName = g ? `g${key}` : key;
+    if (key === "g" && !g) return setPending(pending + "g");
+    // d, c and y wait for a motion (dw, c$, y2j) or themselves (dd, cc, yy).
+    if (!operator && !g && (key === "d" || key === "c" || key === "y")) return setPending(pending + key);
+    setPending("");
+    setMessage(null);
+
+    if (operator === "d" || operator === "c" || operator === "y") {
+      // dd, cc, yy: whole lines.
+      if (keyName === operator) {
+        const result = operateLines(operator, buffer, cursor.row, Math.min(cursor.row + count - 1, lines.length - 1));
+        register.current = result.register;
+        if (operator === "y") return setMessage(count > 1 ? { text: `${count} lines yanked` } : null);
+        if (operator === "c") return startInsert(result.buffer);
+        return edit(result.buffer);
+      }
+      // cw changes to the end of the word, like ce.
+      const motionKey = operator === "c" && keyName === "w" && lines[cursor.row][cursor.col]?.trim() ? "e" : keyName;
+      const move = motion(motionKey, buffer, count, explicit);
+      if (!move) return;
+      const result = operate(operator, buffer, move, motionKey);
+      register.current = result.register;
+      if (operator === "y") return setBuffer({ lines, cursor: clamp(lines, result.buffer.cursor) });
+      if (operator === "c") return startInsert(result.buffer);
+      return edit(result.buffer);
+    }
+
+    const move = motion(keyName, buffer, count, explicit);
+    if (move) return moveTo(move.to, keyName === "j" || keyName === "k" || key === "ArrowUp" || key === "ArrowDown");
+
+    const deleteBy = (motionKey: string, op: "d" | "c" = "d") => {
+      const result = operate(op, buffer, motion(motionKey, buffer, count, explicit)!, motionKey);
+      register.current = result.register;
+      return op === "c" ? startInsert(result.buffer) : edit(result.buffer);
+    };
+
+    switch (keyName) {
+      case "x":
+        return lines[cursor.row].length > 0 ? deleteBy("l") : undefined;
+      case "X":
+        return cursor.col > 0 ? deleteBy("h") : undefined;
+      case "D":
+        return deleteBy("$");
+      case "C":
+        return deleteBy("$", "c");
+      case "s":
+        return deleteBy("l", "c");
+      case "S": {
+        const result = operateLines("c", buffer, cursor.row, Math.min(cursor.row + count - 1, lines.length - 1));
+        register.current = result.register;
+        return startInsert(result.buffer);
+      }
+      case "J":
+        return edit(joinLines(buffer));
+      case "p":
+      case "P":
+        return edit(paste(buffer, register.current, key === "p"));
+      case "~": {
+        const line = lines[cursor.row];
+        const char = line[cursor.col];
+        if (!char) return;
+        const flipped = char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase();
+        return edit({
+          lines: lines.map((l, i) => (i === cursor.row ? line.slice(0, cursor.col) + flipped + line.slice(cursor.col + 1) : l)),
+          cursor: { row: cursor.row, col: cursor.col + 1 },
+        });
+      }
+      case "u": {
+        const previous = undo.current.pop();
+        if (!previous) return setMessage({ text: "Already at oldest change" });
+        redo.current.push(buffer);
+        setBuffer(previous);
+        return setModified(undo.current.length > 0);
+      }
+      case "r":
+        return setPending("r");
+      case "i":
+        return startInsert();
+      case "I":
+        return startInsert({ lines, cursor: { row: cursor.row, col: firstNonBlank(lines[cursor.row]) } });
+      case "a":
+        return startInsert({ lines, cursor: { row: cursor.row, col: Math.min(cursor.col + 1, lines[cursor.row].length) } });
+      case "A":
+        return startInsert({ lines, cursor: { row: cursor.row, col: lines[cursor.row].length } });
+      case "o":
+      case "O": {
+        const at = key === "o" ? cursor.row + 1 : cursor.row;
+        return startInsert({ lines: [...lines.slice(0, at), "", ...lines.slice(at)], cursor: { row: at, col: 0 } });
+      }
+      case ":":
+        return setMode("command");
+      case "Z":
+        return setPending("Z");
+      case "ZZ":
+        return onQuit(false);
+    }
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const { key } = event;
     if (event.metaKey || (event.altKey && key.length > 1)) return;
     event.preventDefault();
 
-    if (event.ctrlKey && key.toLowerCase() === "c") {
-      setMode("normal");
-      setCommand("");
-      return setMessage({ text: "Type  :qa!  and press <Enter> to abandon all changes and exit Vim" });
-    }
-
-    if (mode === "insert") {
-      if (key === "Escape") return setMode("normal");
-      if (key === "Enter") return setLines((current) => [...current, ""]);
-      if (key === "Backspace") {
-        return setLines((current) => {
-          const last = current[current.length - 1];
-          if (last.length > 0) return [...current.slice(0, -1), last.slice(0, -1)];
-          return current.length > 1 ? current.slice(0, -1) : current;
-        });
-      }
-      const text = key === "Tab" ? "    " : key.length === 1 ? key : "";
-      if (!text) return;
-      setModified(true);
-      return setLines((current) => [...current.slice(0, -1), current[current.length - 1] + text]);
-    }
-
-    if (mode === "command") {
-      if (key === "Escape") {
-        setCommand("");
-        return setMode("normal");
-      }
-      if (key === "Enter") {
-        const entered = command;
-        setCommand("");
+    if (event.ctrlKey) {
+      if (key.toLowerCase() === "c") {
         setMode("normal");
-        return run(entered);
+        setCommand("");
+        setPending("");
+        return setMessage({ text: "Type  :qa!  and press <Enter> to abandon all changes and exit Vim" });
       }
-      if (key === "Backspace") {
-        if (!command) return setMode("normal");
-        return setCommand((current) => current.slice(0, -1));
+      if (key.toLowerCase() === "r" && mode === "normal") {
+        const next = redo.current.pop();
+        if (!next) return setMessage({ text: "Already at newest change" });
+        undo.current.push(buffer);
+        setBuffer(next);
+        return setModified(true);
       }
-      if (key.length === 1) setCommand((current) => current + key);
       return;
     }
 
-    // Normal mode.
-    if (key === "Z") {
-      if (pendingZ) return onQuit(false); // ZZ: write and quit
-      return setPendingZ(true);
-    }
-    setPendingZ(false);
-    if (key === ":") {
-      setMessage(null);
-      return setMode("command");
-    }
-    if (key === "i" || key === "a" || key === "A" || key === "I") {
-      setMessage(null);
-      return setMode("insert");
-    }
-    if (key === "o") {
-      setMessage(null);
-      setLines((current) => [...current, ""]);
-      return setMode("insert");
-    }
-    if (key === "u") return setMessage({ text: "Already at oldest change" });
+    if (mode === "insert") return onInsertKey(key);
+    if (mode === "command") return onCommandKey(key);
+    if (pending === "Z") return key === "Z" ? onQuit(false) : setPending("");
+    onNormalKey(key);
   }
 
-  const cursorLine = lines.length - 1;
   const bottom =
     mode === "command" ? (
       <span>
@@ -165,10 +324,26 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
       className="flex h-full flex-col bg-[#1e1e1e] font-mono text-[13px] leading-relaxed text-white/90 outline-none"
     >
       <div className="relative min-h-0 flex-1 overflow-hidden px-3 pt-2">
-        {lines.map((text, index) => (
-          <div key={index} className="min-h-[1.6em] whitespace-pre-wrap break-all">
-            {text}
-            {index === cursorLine && mode !== "command" && <Cursor bar={mode === "insert"} />}
+        {lines.map((text, row) => (
+          <div key={row} className="min-h-[1.6em] whitespace-pre">
+            {row === cursor.row && mode !== "command" ? (
+              <>
+                {text.slice(0, cursor.col)}
+                {mode === "insert" ? (
+                  <>
+                    <Cursor bar />
+                    {text.slice(cursor.col)}
+                  </>
+                ) : (
+                  <>
+                    <span className="bg-white/85 text-[#1e1e1e]">{text[cursor.col] ?? " "}</span>
+                    {text.slice(cursor.col + 1)}
+                  </>
+                )}
+              </>
+            ) : (
+              text
+            )}
           </div>
         ))}
         {Array.from({ length: 40 }, (_, index) => (
@@ -188,9 +363,9 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
       </div>
       <div className="flex justify-between gap-4 px-3 pb-1.5">
         <span className="min-w-0 truncate">{bottom}</span>
-        <span className="shrink-0 text-white/60">
-          {mode === "command" ? "" : `${cursorLine + 1},${lines[cursorLine].length + 1}`}
-          {"      All"}
+        <span className="shrink-0 whitespace-pre text-white/60">
+          {pending.padEnd(6)}
+          {`${cursor.row + 1},${cursor.col + 1}`.padEnd(10)}All
         </span>
       </div>
     </div>
@@ -201,7 +376,7 @@ function Cursor({ bar = false }: { bar?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block h-[1.15em] translate-y-[0.18em] bg-white/85 ${bar ? "w-[2px]" : "w-[0.6em]"}`}
+      className={`inline-block h-[1.15em] translate-y-[0.18em] bg-white/85 ${bar ? "-mr-[2px] w-[2px]" : "w-[0.6em]"}`}
     />
   );
 }
