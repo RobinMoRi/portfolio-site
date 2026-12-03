@@ -1,5 +1,10 @@
-uvicorn
-fastapi
-requests
-geopy
-fastapi-limiter
+# Pinned: CI rebuilds the API image on every push to master, and unpinned
+# installs broke it. fastapi-limiter 0.2.0 dropped FastAPILimiter, and 0.1.6
+# fails on FastAPI versions newer than 0.115. Upgrade these together.
+uvicorn==0.55.0
+fastapi==0.115.6
+requests==2.34.2
+geopy==2.5.0
+fastapi-limiter==0.1.6
+redis==8.2.0
+pydantic==2.14.4
