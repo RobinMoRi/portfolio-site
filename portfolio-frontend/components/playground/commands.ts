@@ -171,7 +171,7 @@ const COMMANDS: Record<string, Command> = {
 
       const link =
         data.links.find((item) => item.label.toLowerCase() === target)?.url ??
-        (target === "cv" && data.cvUrl ? data.cvUrl : undefined) ??
+        (target === "cv" && data.cvUrl ? `${data.cvUrl}?via=terminal` : undefined) ??
         (target === "email" && data.email ? `mailto:${data.email}` : undefined) ??
         findEntry(target, data)?.links[0]?.url;
 
@@ -186,8 +186,8 @@ const COMMANDS: Record<string, Command> = {
     run: (_args, { print, data }) => {
       if (!data.cvUrl) return print.error("cv: no CV has been added yet.");
       print.link("Opening the CV…", data.cvUrl);
-      track("cv_downloaded", { via: "terminal" });
-      window.open(data.cvUrl, "_blank", "noopener,noreferrer");
+      // The API counts the download and reads where it came from.
+      window.open(`${data.cvUrl}?via=terminal`, "_blank", "noopener,noreferrer");
     },
   },
 

@@ -69,8 +69,9 @@ The terminal and the Messages app share the same conversation (`lib/chatThread.t
 PostHog loads only when `NEXT_PUBLIC_POSTHOG_KEY` is set at build time. In CI the key comes from the repository variable `POSTHOG_KEY`.
 
 - **Cookieless:** the site sets no cookies, so it needs no consent banner. Turn on cookieless mode in the PostHog project settings, or PostHog drops the events.
-- **Proxy:** events go through `/ingest` on the site's own domain (see `next.config.ts`), so ad blockers don't hide them.
-- **Custom events:** `terminal_opened`, `terminal_command`, `easter_egg_found`, `chat_opened`, `chat_started`, `chat_message_sent` and `cv_downloaded` (see `lib/analytics.ts`).
+- **Proxy:** page views and errors go through `/ingest` on the site's own domain (see `next.config.ts`). Ad blockers such as uBlock still block PostHog's address for other events, so custom events take another route.
+- **Custom events:** `terminal_opened`, `terminal_command`, `easter_egg_found`, `chat_opened`, `chat_started` and `chat_message_sent` (see `lib/analytics.ts`). The site sends them to the API's `/api/v1/events`, which passes on only these events and values (`api/site_events.py`).
+- **CV downloads:** the API counts `cv_downloaded` when it serves the PDF, with `via` set to `link`, `terminal` or `direct`. It leaves out bots and link previews.
 
 ## Develop
 

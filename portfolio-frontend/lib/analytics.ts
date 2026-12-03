@@ -1,8 +1,12 @@
 import posthog from "posthog-js";
 
-import { ApiError } from "./api/api";
+import { ApiError, paths } from "./api/api";
 
-/** Custom events, so PostHog shows how visitors use the terminal and easter eggs. */
+/**
+ * Custom events, so PostHog shows how visitors use the terminal and easter
+ * eggs. The API only passes on these, so keep `ALLOWED` in api/site_events.py
+ * in step. CV downloads are counted by the API when it serves the PDF.
+ */
 type Events = {
   terminal_opened: { via: "keyboard" | "button" };
   terminal_command: { command: string; known: boolean };
@@ -10,12 +14,22 @@ type Events = {
   chat_opened: { via: "button" | "terminal" };
   chat_started: Record<string, never>;
   chat_message_sent: Record<string, never>;
-  cv_downloaded: { via: "link" | "terminal" };
 };
 
+/**
+ * Sends an event through the site's own API, which passes it on to PostHog.
+ * Ad blockers block PostHog's address for custom events, but not the API.
+ * Off, like the rest of analytics, when PostHog isn't set up.
+ */
 export function track<E extends keyof Events>(event: E, properties: Events[E]) {
   if (!posthog.__loaded) return;
-  posthog.capture(event, properties);
+  fetch(paths.events, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event, properties }),
+    // Still sent if the visitor leaves the page right after.
+    keepalive: true,
+  }).catch(() => {});
 }
 
 const REPORT_EVERY_MS = 60_000;

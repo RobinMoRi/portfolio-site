@@ -4,7 +4,6 @@ import { PrismicNextImage } from "@prismicio/next";
 import { SliceZone } from "@prismicio/react";
 import { useState } from "react";
 
-import { track } from "@/lib/analytics";
 import type { SiteContent } from "@/lib/content";
 import { components } from "@/slices";
 
@@ -99,10 +98,10 @@ export default function AboutApp({ content }: { content: SiteContent }) {
             {home.cvUrl && (
               <li>
                 <a
-                  href={home.cvUrl}
+                  // The API counts the download and reads where it came from.
+                  href={`${home.cvUrl}?via=link`}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={() => track("cv_downloaded", { via: "link" })}
                   className="flex min-h-[50px] items-center gap-3 px-3.5 py-2 text-sm transition-colors hover:bg-white/5"
                 >
                   <DownloadIcon className="text-fg/80" />

@@ -55,15 +55,18 @@ _client: Posthog | None = (
 )
 
 
-def track(event: str, properties: dict[str, Any] | None = None) -> None:
-    """Sends an event, such as "chat_thread_created". Never raises."""
+def track(event: str, properties: dict[str, Any] | None = None, source: str = "api") -> None:
+    """
+    Sends an event, such as "chat_thread_created". `source` is "site" for
+    events the site sends through the API. Never raises.
+    """
     if _client is None:
         return
     try:
         _client.capture(
             event,
             distinct_id=DISTINCT_ID,
-            properties={**(properties or {}), "$process_person_profile": False, "source": "api"},
+            properties={**(properties or {}), "$process_person_profile": False, "source": source},
         )
     except Exception:
         log.exception("Couldn't send %s to PostHog", event)
