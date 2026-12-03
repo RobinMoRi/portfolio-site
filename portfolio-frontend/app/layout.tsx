@@ -1,41 +1,39 @@
-import Providers from "@/components/providers";
-import type { Metadata } from "next";
-import NavBar from "../components/navigation/NavBar";
+import { PrismicPreview } from "@prismicio/next";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
+import type { Metadata, Viewport } from "next";
+
+import { getSiteContent } from "@/lib/content";
+import { repositoryName } from "@/prismicio";
 
 import "./globals.css";
 
-import { Toaster } from "@/components/ui/toaster";
-import { config } from "@fortawesome/fontawesome-svg-core";
-import "@fortawesome/fontawesome-svg-core/styles.css";
-// import ChatFab from "./components/chat/ChatFab";
-import dynamic from "next/dynamic";
-const ChatFab = dynamic(
-  () => {
-    return import("./components/chat/ChatFab");
-  },
-  { ssr: false }
-);
-config.autoAddCss = false;
+export async function generateMetadata(): Promise<Metadata> {
+  const { home } = await getSiteContent();
 
-export const metadata: Metadata = {
-  title: "Robin Moreno Rinding Portfolio",
-  description: "Portfolio for Robin Moreno Rinding",
+  return {
+    title: home.meta.title,
+    description: home.meta.description,
+    metadataBase: new URL("https://romori.dev"),
+    openGraph: {
+      title: home.meta.title,
+      description: home.meta.description,
+      url: "https://romori.dev",
+      type: "website",
+    },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#090909",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <Providers>
-          <NavBar />
-          <ChatFab />
-          <main>{children}</main>
-          <Toaster />
-        </Providers>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="min-h-dvh bg-bg font-sans text-fg">
+        {children}
+        <PrismicPreview repositoryName={repositoryName} />
       </body>
     </html>
   );

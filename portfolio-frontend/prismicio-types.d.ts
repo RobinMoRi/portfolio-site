@@ -365,100 +365,181 @@ export type SideprojectDocument<Lang extends string = string> =
     Lang
   >;
 
-type SkillsDocumentDataSlicesSlice = SkillSlice;
-
 /**
- * Content for skills documents
+ * Item in *Home → Links*
  */
-interface SkillsDocumentData {
+export interface HomeDocumentDataLinksItem {
   /**
-   * Slice Zone field in *skills*
-   *
-   * - **Field Type**: Slice Zone
-   * - **Placeholder**: *None*
-   * - **API ID Path**: skills.slices[]
-   * - **Tab**: Main
-   * - **Documentation**: https://prismic.io/docs/field#slices
-   */
-  slices: prismic.SliceZone<SkillsDocumentDataSlicesSlice> /**
-   * Meta Title field in *skills*
+   * Label field in *Home → Links*
    *
    * - **Field Type**: Text
-   * - **Placeholder**: A title of the page used for social media and search engines
-   * - **API ID Path**: skills.meta_title
-   * - **Tab**: SEO & Metadata
-   * - **Documentation**: https://prismic.io/docs/field#key-text
-   */;
-  meta_title: prismic.KeyTextField;
+   * - **API ID Path**: home.links[].label
+   */
+  label: prismic.KeyTextField;
 
   /**
-   * Meta Description field in *skills*
+   * URL field in *Home → Links*
    *
-   * - **Field Type**: Text
-   * - **Placeholder**: A brief summary of the page
-   * - **API ID Path**: skills.meta_description
-   * - **Tab**: SEO & Metadata
-   * - **Documentation**: https://prismic.io/docs/field#key-text
+   * - **Field Type**: Link
+   * - **API ID Path**: home.links[].url
    */
-  meta_description: prismic.KeyTextField;
-
-  /**
-   * Meta Image field in *skills*
-   *
-   * - **Field Type**: Image
-   * - **Placeholder**: *None*
-   * - **API ID Path**: skills.meta_image
-   * - **Tab**: SEO & Metadata
-   * - **Documentation**: https://prismic.io/docs/field#image
-   */
-  meta_image: prismic.ImageField<never>;
+  url: prismic.LinkField;
 }
 
 /**
- * skills document from Prismic
+ * Item in *Home → Extra commands*
+ */
+export interface HomeDocumentDataTerminalCommandsItem {
+  /**
+   * Command field in *Home → Extra commands*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.terminal_commands[].command
+   */
+  command: prismic.KeyTextField;
+
+  /**
+   * Output field in *Home → Extra commands*
+   *
+   * - **Field Type**: Rich Text
+   * - **API ID Path**: home.terminal_commands[].output
+   */
+  output: prismic.RichTextField;
+
+  /**
+   * Hidden from help field in *Home → Extra commands*
+   *
+   * - **Field Type**: Boolean
+   * - **Default Value**: false
+   * - **API ID Path**: home.terminal_commands[].hidden
+   */
+  hidden: prismic.BooleanField;
+}
+
+/**
+ * Content for Home documents
+ */
+interface HomeDocumentData {
+  /**
+   * Name field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.name
+   * - **Tab**: Main
+   */
+  name: prismic.KeyTextField;
+
+  /**
+   * Headline field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.headline
+   * - **Tab**: Main
+   */
+  headline: prismic.KeyTextField;
+
+  /**
+   * Location field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.location
+   * - **Tab**: Main
+   */
+  location: prismic.KeyTextField;
+
+  /**
+   * Avatar field in *Home*
+   *
+   * - **Field Type**: Image
+   * - **API ID Path**: home.avatar
+   * - **Tab**: Main
+   */
+  avatar: prismic.ImageField<never>;
+
+  /**
+   * Email field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.email
+   * - **Tab**: Main
+   */
+  email: prismic.KeyTextField;
+
+  /**
+   * CV field in *Home*
+   *
+   * - **Field Type**: Link to Media
+   * - **API ID Path**: home.cv
+   * - **Tab**: Main
+   */
+  cv: prismic.LinkToMediaField;
+
+  /**
+   * Links field in *Home*
+   *
+   * - **Field Type**: Group
+   * - **API ID Path**: home.links[]
+   * - **Tab**: Main
+   */
+  links: prismic.GroupField<Simplify<HomeDocumentDataLinksItem>>;
+
+  /**
+   * Greeting field in *Home*
+   *
+   * - **Field Type**: Rich Text
+   * - **API ID Path**: home.terminal_greeting
+   * - **Tab**: Terminal
+   */
+  terminal_greeting: prismic.RichTextField;
+
+  /**
+   * Extra commands field in *Home*
+   *
+   * - **Field Type**: Group
+   * - **API ID Path**: home.terminal_commands[]
+   * - **Tab**: Terminal
+   */
+  terminal_commands: prismic.GroupField<
+    Simplify<HomeDocumentDataTerminalCommandsItem>
+  >;
+
+  /**
+   * Meta title field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.meta_title
+   * - **Tab**: SEO
+   */
+  meta_title: prismic.KeyTextField;
+
+  /**
+   * Meta description field in *Home*
+   *
+   * - **Field Type**: Text
+   * - **API ID Path**: home.meta_description
+   * - **Tab**: SEO
+   */
+  meta_description: prismic.KeyTextField;
+}
+
+/**
+ * Home document from Prismic
  *
- * - **API ID**: `skills`
- * - **Repeatable**: `true`
+ * - **API ID**: `home`
+ * - **Repeatable**: `false`
  * - **Documentation**: https://prismic.io/docs/custom-types
  *
  * @typeParam Lang - Language API ID of the document.
  */
-export type SkillsDocument<Lang extends string = string> =
-  prismic.PrismicDocumentWithUID<Simplify<SkillsDocumentData>, "skills", Lang>;
+export type HomeDocument<Lang extends string = string> =
+  prismic.PrismicDocumentWithoutUID<Simplify<HomeDocumentData>, "home", Lang>;
 
 export type AllDocumentTypes =
   | AboutmeDocument
   | FootercontentDocument
+  | HomeDocument
   | ReusableexperienceDocument
-  | SideprojectDocument
-  | SkillsDocument;
-
-/**
- * Default variation for Skill Slice
- *
- * - **API ID**: `default`
- * - **Description**: Default
- * - **Documentation**: https://prismic.io/docs/slice
- */
-export type SkillSliceDefault = prismic.SharedSliceVariation<
-  "default",
-  Record<string, never>,
-  never
->;
-
-/**
- * Slice variation for *Skill*
- */
-type SkillSliceVariation = SkillSliceDefault;
-
-/**
- * Skill Shared Slice
- *
- * - **API ID**: `skill`
- * - **Description**: Skill
- * - **Documentation**: https://prismic.io/docs/slice
- */
-export type SkillSlice = prismic.SharedSlice<"skill", SkillSliceVariation>;
+  | SideprojectDocument;
 
 /**
  * Primary content in *TextBlock → Default → Primary*
@@ -521,19 +602,17 @@ declare module "@prismicio/client" {
       FootercontentDocument,
       FootercontentDocumentData,
       FootercontentDocumentDataSlicesSlice,
+      HomeDocument,
+      HomeDocumentData,
+      HomeDocumentDataLinksItem,
+      HomeDocumentDataTerminalCommandsItem,
       ReusableexperienceDocument,
       ReusableexperienceDocumentData,
       ReusableexperienceDocumentDataSkillsItem,
       SideprojectDocument,
       SideprojectDocumentData,
       SideprojectDocumentDataExternalurlsItem,
-      SkillsDocument,
-      SkillsDocumentData,
-      SkillsDocumentDataSlicesSlice,
       AllDocumentTypes,
-      SkillSlice,
-      SkillSliceVariation,
-      SkillSliceDefault,
       TextBlockSlice,
       TextBlockSliceDefaultPrimary,
       TextBlockSliceVariation,

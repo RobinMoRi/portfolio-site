@@ -1,33 +1,18 @@
-import api from "./api";
+import { fetchJson, paths } from "./api";
 
-type Languages = { [key: string]: number };
 export type Repo = {
   id: number;
   name: string;
-  description: string;
+  description: string | null;
   html_url: string;
-  languages_url: string;
-  languages: Languages;
   created_at: string;
 };
 
-export type Repos = Repo[];
+/** Public repositories, newest first. Used by the terminal's `repos` command. */
+export async function fetchRepos(): Promise<Repo[]> {
+  const repos = await fetchJson<Repo[]>(paths.repos);
 
-export async function fetchRepos(client = false): Promise<Repo[]> {
-  return api.fetchApi<Repos>({
-    path: api.GITHUB_REPOS,
-    method: "GET",
-    client,
-  });
-}
-
-export async function fetchLanguages(
-  languagesUrl: string,
-  client: boolean = false
-): Promise<Languages> {
-  return api.fetchApi<Languages>({
-    path: api.GITHUB_LANGUAGES(languagesUrl),
-    method: "GET",
-    client,
-  });
+  return repos
+    .filter((repo) => repo.name !== "RobinMoRi")
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }

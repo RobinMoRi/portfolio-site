@@ -140,8 +140,12 @@ def init_conversation(data: InitThreadData) -> InitThreadResponse:
     thread = api.start_thread(data.name)
     api.add_bot_to_thread(thread.id)
 
-    ## Meta data
-    api.create_thread_message(message=data.meta, thread_id=thread.id, meta=True)
+    ## Meta data, with the visitor's login ID first so it can be found again in Discord.
+    ## Meta messages are hidden from the visitor's view of the conversation.
+    login_id = api.get_encrypted_key_by_thread_id(thread.id)
+    api.create_thread_message(
+        message=f"Login ID: {login_id}\n{data.meta}", thread_id=thread.id, meta=True
+    )
 
     ## Initial message
     api.create_thread_message(message=data.message, thread_id=thread.id)
