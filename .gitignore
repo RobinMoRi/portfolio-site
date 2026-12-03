@@ -24,6 +24,11 @@ dist-ssr
 *.sw?
 __pycache__/*
 api/__pycache__/*
+api/cv/__pycache__/*
+
+# PDFs at the top, such as a CV kept for reference, and CV previews
+/*.pdf
+api/*.pdf
 *.env
 
 

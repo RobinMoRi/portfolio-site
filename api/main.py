@@ -1,6 +1,7 @@
 """
 Proxy for Discord, used to get around Discord's CORS policy.
-Also lists public GitHub repositories for the terminal's `repos` command.
+Also lists public GitHub repositories for the terminal's `repos` command, and
+serves the CV as a PDF generated from Prismic.
 """
 
 import json
@@ -11,8 +12,9 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 import redis.asyncio as redis
+from cv import service as cv_service
 from discord import DiscordApi
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
@@ -216,6 +218,20 @@ def get_thread_message(thread_id: str, exclude_meta: bool = True) -> list[Messag
 def get_gh_repos():
     api = GithubApi()
     return api.get_repos_with_languages()
+
+
+## The CV, generated from the published content in Prismic. See cv/.
+@api_router.get("/cv.pdf", dependencies=[Depends(RateLimiter(times=20, minutes=1))])
+def get_cv_pdf():
+    pdf, filename = cv_service.get_cv()
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "public, max-age=60",
+        },
+    )
 
 
 discord_router.include_router(thread_router)

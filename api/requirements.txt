@@ -7,3 +7,5 @@ requests==2.34.2
 fastapi-limiter==0.1.6
 redis==8.2.0
 pydantic==2.14.4
+# Typesets the CV PDF (cv/). The template may need changes when upgrading.
+typst==0.15.2
