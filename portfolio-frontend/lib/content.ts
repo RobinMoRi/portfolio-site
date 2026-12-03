@@ -3,6 +3,7 @@ import * as prismic from "@prismicio/client";
 import { createClient } from "@/prismicio";
 
 import { DEFAULT_HOME } from "./defaults";
+import { lookUpPlaces, placeKey, type GeoPoint } from "./place";
 
 // What the page renders. Prismic documents are mapped into these shapes in
 // one place, so the components don't need to know Prismic's field types.
@@ -39,6 +40,8 @@ export type Experience = {
   description: prismic.RichTextField;
   summary: string;
   skills: string[];
+  /** Where the job or school was, if a map point is set in Prismic. */
+  location: (GeoPoint & { place: string | null }) | null;
 };
 
 export type Project = {
@@ -78,7 +81,7 @@ export async function getSiteContent(): Promise<SiteContent> {
   ]);
   const aboutSlices = about?.data.slices ?? [];
 
-  const mappedExperiences = experiences.map(toExperience).sort(byMostRecent);
+  const mappedExperiences = await withPlaceNames(experiences.map(toExperience).sort(byMostRecent));
   const work = mappedExperiences.filter((item) => item.kind === "work");
   const current = work.find((item) => item.active);
 
@@ -176,7 +179,21 @@ function toExperience(document: prismic.Content.ReusableexperienceDocument): Exp
     description: data.description,
     summary: firstSentence(prismic.asText(data.description)),
     skills: data.skills.map((item) => item.skill ?? "").filter(Boolean),
+    location: prismic.isFilled.geoPoint(data.location)
+      ? { lat: data.location.latitude, lng: data.location.longitude, place: null }
+      : null,
   };
+}
+
+/** Adds a place name, such as "Södermalm, Stockholm", to each location. */
+async function withPlaceNames(items: Experience[]): Promise<Experience[]> {
+  const points = items.flatMap((item) => (item.location ? [item.location] : []));
+  const names = await lookUpPlaces(points);
+  return items.map((item) =>
+    item.location
+      ? { ...item, location: { ...item.location, place: names.get(placeKey(item.location)) ?? null } }
+      : item,
+  );
 }
 
 function toProject(document: prismic.Content.SideprojectDocument): Project {
