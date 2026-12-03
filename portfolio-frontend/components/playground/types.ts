@@ -32,7 +32,7 @@ export type TerminalEntry = {
 // ── Apps and windows ───────────────────────────────────────────────────
 
 /** Every app that opens in a window, in dock order. */
-export const APPS = ["about", "projects", "experience", "terminal", "messages", "settings"] as const;
+export const APPS = ["about", "projects", "experience", "repos", "terminal", "messages", "settings"] as const;
 
 export type AppId = (typeof APPS)[number];
 

@@ -1,6 +1,14 @@
 import type { AppId } from "../playground/types";
 
-import { AboutIcon, ExperienceIcon, MessagesIcon, ProjectsIcon, SettingsIcon, TerminalIcon } from "./AppIcons";
+import {
+  AboutIcon,
+  ExperienceIcon,
+  MessagesIcon,
+  ProjectsIcon,
+  ReposIcon,
+  SettingsIcon,
+  TerminalIcon,
+} from "./AppIcons";
 
 type AppInfo = {
   name: string;
@@ -24,6 +32,11 @@ export const APP_INFO: Record<AppId, AppInfo> = {
     name: "Résumé",
     icon: ExperienceIcon,
     window: { width: 780, height: 500, left: "calc(50% - 360px)", top: "7%" },
+  },
+  repos: {
+    name: "Repositories",
+    icon: ReposIcon,
+    window: { width: 640, height: 500, left: "calc(50% - 260px)", top: "8%" },
   },
   terminal: {
     name: "Terminal",

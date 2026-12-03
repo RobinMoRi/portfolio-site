@@ -12,6 +12,7 @@ import AppGrid from "./AppGrid";
 import AboutApp from "./apps/AboutApp";
 import ExperienceApp from "./apps/ExperienceApp";
 import ProjectsApp from "./apps/ProjectsApp";
+import ReposApp from "./apps/ReposApp";
 import SettingsApp from "./apps/SettingsApp";
 import Dock from "./Dock";
 import TopBar from "./TopBar";
@@ -54,6 +55,7 @@ export default function Desktop({ content, terminalData }: DesktopProps) {
           {windows.about.open && <AboutApp content={content} />}
           {windows.projects.open && <ProjectsApp projects={content.projects} />}
           {windows.experience.open && <ExperienceApp work={content.work} education={content.education} />}
+          {windows.repos.open && <ReposApp />}
           {windows.terminal.open && (
             <Window app="terminal" title="visitor@romori: ~">
               <Terminal data={terminalData} focused={focused === "terminal"} />

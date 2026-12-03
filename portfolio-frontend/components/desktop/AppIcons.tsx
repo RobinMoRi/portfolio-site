@@ -52,6 +52,21 @@ export function ExperienceIcon({ className }: IconProps) {
   );
 }
 
+export function ReposIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <rect x="5" y="7" width="38" height="36" rx="9" fill="#a51d2d" />
+      <rect x="5" y="6" width="38" height="35" rx="9" fill="#e66100" />
+      {/* A branch: main line on the left, a feature branch curving off it. */}
+      <path d="M17 14v20" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
+      <path d="M31 17c0 8-14 6-14 13" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <circle cx="17" cy="14" r="3.5" fill="#ffffff" />
+      <circle cx="17" cy="34" r="3.5" fill="#ffffff" />
+      <circle cx="31" cy="15" r="3.5" fill="#ffffff" />
+    </Base>
+  );
+}
+
 export function TerminalIcon({ className }: IconProps) {
   return (
     <Base className={className}>
