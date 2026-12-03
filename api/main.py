@@ -32,6 +32,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 from github import GithubApi, keep_cache_warm
 from models import InitThreadData, InitThreadResponse, Message, MessageDataResponse
+from site_events import SiteEvent, clean, is_bot
 
 DOCS_USERNAME = os.getenv("DOCS_USERNAME")
 DOCS_PASSWORD = os.getenv("DOCS_PASSWORD")
@@ -297,17 +298,35 @@ def get_gh_repos():
 
 
 ## The CV, generated from the published content in Prismic. See cv/.
+# Downloads are counted here rather than in the browser, so ad blockers can't hide them.
 @api_router.get("/cv.pdf", dependencies=[Depends(RateLimiter(times=20, minutes=1))])
-def get_cv_pdf():
+def get_cv_pdf(request: Request, via: str | None = None):
     pdf, filename = cv_service.get_cv()
+    if not is_bot(request.headers.get("user-agent")):
+        analytics.track("cv_downloaded", {"via": via if via in ("link", "terminal") else "direct"})
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'inline; filename="{filename}"',
-            "Cache-Control": "public, max-age=60",
+            # Private, so Cloudflare doesn't answer repeat downloads itself
+            # and every download reaches the API to be counted.
+            "Cache-Control": "private, max-age=60",
         },
     )
+
+
+## The site's own events, such as a visitor opening the terminal. See site_events.py.
+@api_router.post(
+    "/events",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RateLimiter(times=60, minutes=1))],
+)
+def post_site_event(event: SiteEvent):
+    properties = clean(event)
+    if properties is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown event")
+    analytics.track(event.event, properties, source="site")
 
 
 discord_router.include_router(thread_router)
