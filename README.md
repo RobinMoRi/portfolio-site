@@ -78,7 +78,7 @@ Both the site and the API send to the same PostHog project in the EU cloud. Neit
 An OpenTelemetry Collector (`otel-collector` in `docker-compose.yml`, config in `monitoring/otel-collector.yaml`) sends these to PostHog Metrics once a minute, under the service name `portfolio-vm`:
 
 - **Per container:** CPU (`container.cpu.utilization`), memory (`container.memory.usage.total`, `container.memory.percent`), network and disk traffic, restarts and uptime. Filter or group by `container.name`.
-- **Droplet:** CPU (`system.cpu.utilization`), memory (`system.memory.usage`, `system.memory.utilization`), load (`system.cpu.load_average.1m`) and disk space per filesystem (`system.filesystem.usage`, `system.filesystem.utilization`).
+- **Droplet:** CPU (`system.cpu.utilization`), memory (`system.memory.usage`, `system.memory.utilization`), swap (`system.paging.usage`, `system.paging.utilization`), load (`system.cpu.load_average.1m`) and disk space per filesystem (`system.filesystem.usage`, `system.filesystem.utilization`).
 - **Memory leaks:** a container whose memory keeps climbing over days in `container.memory.usage.total`.
 - **Docker access:** the collector reads container stats through `docker-proxy`, which allows only read requests, on a network of its own.
 - **Setup:** put the same `POSTHOG_KEY=phc_…` in `/etc/secrets/metrics.env` on the server. The collector gets only that file, not `portfolio.env` with the other tokens. The deploy restarts the collector, so config changes take effect on the next deploy.
