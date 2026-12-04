@@ -90,7 +90,13 @@ An OpenTelemetry Collector (`otel-collector` in `docker-compose.yml`, config in 
 
 ## Automatic deploy
 
-Every push to master builds the images, pushes them to Docker Hub, and then deploys them. The `deploy` job logs in to the droplet over SSH and runs `scripts/deploy.sh`, which:
+Every push to master builds the images it changed, pushes them to Docker Hub, and then deploys:
+
+- **Images:** an image is built only when its folder changed: `portfolio-frontend/`, `api/` or `caddy/`. A push that changes only other files, such as `droplet/` or `docker-compose.yml`, builds nothing and still deploys.
+- **Skipped:** a push that changes only Markdown files, `.claude/` or the uptime workflow starts no run at all.
+- **Everything:** a manual run from the Actions tab, and a run every Monday at 04:00 UTC, build every image. The weekly run brings in the base images' security fixes. To rebuild an image after a failed build, rerun the failed run.
+
+The `deploy` job logs in to the droplet over SSH and runs `scripts/deploy.sh`, which:
 
 1. Pulls master.
 2. Pulls the new images.
