@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { track } from "@/lib/analytics";
 
-import { Crash, Drone, Platoon } from "./Eggs";
+import { Crash, Platoon } from "./Eggs";
+import DroneGame from "./game/DroneGame";
 import { ACCENTS, APPS, type Accent, type AppId, type PlaygroundActions, type Windows } from "./types";
 
 const PlaygroundContext = createContext<PlaygroundActions | null>(null);
@@ -48,7 +49,8 @@ function initialWindows(): Windows {
 export default function Playground({ children }: { children: React.ReactNode }) {
   const [windows, setWindows] = useState<Windows>(initialWindows);
   const [chatDraft, setChatDraft] = useState("");
-  const [flights, setFlights] = useState<number[]>([]);
+  // The windows as they were before the drone game, put back when it ends.
+  const [gameWindows, setGameWindows] = useState<Windows | null>(null);
   const [cruise, setCruise] = useState(false);
   const [crashing, setCrashing] = useState(false);
   const [accent, setAccentState] = useState<Accent>("arch");
@@ -108,10 +110,22 @@ export default function Playground({ children }: { children: React.ReactNode }) 
     [openApp],
   );
 
+  /** Starts UAV Courier, the drone game. Windows are put away while it runs. */
   const launchDrone = useCallback(() => {
-    setFlights((current) => [...current, Date.now()]);
+    if (gameWindows) return;
+    setGameWindows(windows);
+    setWindows((current) => {
+      const closed = { ...current };
+      for (const app of APPS) closed[app] = { ...current[app], open: false };
+      return closed;
+    });
     track("easter_egg_found", { egg: "drone" });
-  }, []);
+  }, [gameWindows, windows]);
+
+  const endGame = useCallback(() => {
+    if (gameWindows) setWindows(gameWindows);
+    setGameWindows(null);
+  }, [gameWindows]);
 
   const toggleCruise = useCallback(() => {
     cruiseRef.current = !cruiseRef.current;
@@ -181,9 +195,7 @@ export default function Playground({ children }: { children: React.ReactNode }) 
   return (
     <PlaygroundContext.Provider value={actions}>
       {children}
-      {flights.map((id) => (
-        <Drone key={id} onDone={() => setFlights((current) => current.filter((f) => f !== id))} />
-      ))}
+      {gameWindows && <DroneGame onExit={endGame} />}
       {cruise && <Platoon />}
       {crashing && <Crash onDone={() => setCrashing(false)} />}
     </PlaygroundContext.Provider>

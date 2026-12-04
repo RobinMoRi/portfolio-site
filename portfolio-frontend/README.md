@@ -62,6 +62,14 @@ Visitors can chat with Robin without leaving the terminal. `msg` opens an IRC-st
 - **Leaving:** `/quit`, Esc or Ctrl+C returns to the shell. The shell never prints chat messages; they wait in `msg`.
 - **From the shell:** `login <id>` opens the chat and logs in; `logout` leaves the conversation on this device.
 
+## Drone game
+
+UAV Courier (`components/playground/game/`) starts from `play` or `fly` in the terminal, UAV Control in Show Apps, the UAV tile in the top bar's menu, or the Konami code. A dispatcher posts each order as a prompt; the visitor picks up the package and hovers over the right app in the dock to deliver it, while dodging pop-ups and racing agent-v1, a scripted AI drone that sometimes delivers to the wrong app. The round ends with an eval report.
+
+- **Rules:** `engine.ts`, with no drawing in it. The orders and pop-up texts are in `script.ts`.
+- **Windows:** the game closes them while it runs and puts them back as they were when it ends.
+- **Best score:** kept in the visitor's own browser (local storage), nowhere else.
+
 The terminal and the Messages app share the same conversation (`lib/chatThread.ts`).
 
 ## Analytics
@@ -70,7 +78,7 @@ PostHog loads only when `NEXT_PUBLIC_POSTHOG_KEY` is set at build time. In CI th
 
 - **Cookieless:** the site sets no cookies, so it needs no consent banner. Turn on cookieless mode in the PostHog project settings, or PostHog drops the events.
 - **Proxy:** page views and errors go through `/ingest` on the site's own domain (see `next.config.ts`). Ad blockers such as uBlock still block PostHog's address for other events, so custom events take another route.
-- **Custom events:** `terminal_opened`, `terminal_command`, `easter_egg_found`, `chat_opened`, `chat_started` and `chat_message_sent` (see `lib/analytics.ts`). The site sends them to the API's `/api/v1/events`, which passes on only these events and values (`api/site_events.py`).
+- **Custom events:** `terminal_opened`, `terminal_command`, `easter_egg_found`, `chat_opened`, `chat_started`, `chat_message_sent` and `game_played` (see `lib/analytics.ts`). The site sends them to the API's `/api/v1/events`, which passes on only these events and values (`api/site_events.py`).
 - **CV downloads:** the API counts `cv_downloaded` when it serves the PDF, with `via` set to `link`, `terminal` or `direct`. It leaves out bots and link previews.
 
 ## Develop

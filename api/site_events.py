@@ -32,6 +32,11 @@ def _flag(value: Any) -> bool:
     return isinstance(value, bool)
 
 
+def _count(low: int, high: int) -> Callable[[Any], bool]:
+    # bool is a kind of int in Python, so rule it out first.
+    return lambda value: isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
 # Each event and the properties it may carry. Mirrors `Events` in
 # portfolio-frontend/lib/analytics.ts.
 ALLOWED: dict[str, dict[str, Callable[[Any], bool]]] = {
@@ -41,6 +46,13 @@ ALLOWED: dict[str, dict[str, Callable[[Any], bool]]] = {
     "chat_opened": {"via": _one_of("button", "terminal")},
     "chat_started": {},
     "chat_message_sent": {},
+    # The drone game, UAV Courier. Wrong deliveries cost points, so a score can be negative.
+    "game_played": {
+        "score": _count(-10_000, 100_000),
+        "delivered": _count(0, 1_000),
+        "hallucinations": _count(0, 1_000),
+        "beat_agent": _flag,
+    },
 }
 
 

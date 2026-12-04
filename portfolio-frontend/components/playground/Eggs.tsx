@@ -2,41 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// ── Drone ──────────────────────────────────────────────────────────────
-// The Fire Inspector UAV from KTH flies across the page, dripping water.
-
-export function Drone({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    // Fallback for reduced motion, where the animation doesn't run and never ends.
-    const timer = window.setTimeout(onDone, 6000);
-    return () => window.clearTimeout(timer);
-  }, [onDone]);
-
-  return (
-    <div
-      aria-hidden="true"
-      className="drone-flight pointer-events-none fixed top-0 left-0 z-50 text-accent"
-      onAnimationEnd={onDone}
-    >
-      <svg width="120" height="110" viewBox="0 0 120 110" fill="none">
-        {/* rotors */}
-        <ellipse className="rotor" cx="18" cy="14" rx="16" ry="2.5" fill="currentColor" opacity="0.7" />
-        <ellipse className="rotor" cx="102" cy="14" rx="16" ry="2.5" fill="currentColor" opacity="0.7" />
-        {/* arms and masts */}
-        <path d="M18 14v8M102 14v8M18 22h84" stroke="#e8e6e3" strokeWidth="3" strokeLinecap="round" />
-        {/* body */}
-        <rect x="40" y="18" width="40" height="18" rx="6" fill="#e8e6e3" />
-        <circle cx="52" cy="27" r="3" fill="#0c0c0d" />
-        <circle cx="68" cy="27" r="3" fill="#0c0c0d" />
-        {/* water */}
-        <circle className="drip" cx="54" cy="44" r="2.5" fill="#5ab0ff" />
-        <circle className="drip" cx="60" cy="40" r="2" fill="#5ab0ff" style={{ animationDelay: "200ms" }} />
-        <circle className="drip" cx="66" cy="44" r="2.5" fill="#5ab0ff" style={{ animationDelay: "400ms" }} />
-      </svg>
-    </div>
-  );
-}
-
 // ── Cruise control ─────────────────────────────────────────────────────
 // Three cars follow the cursor, or a finger on touch screens. Each one only
 // looks at the car in front of it and keeps a set gap: the
