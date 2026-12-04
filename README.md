@@ -1,31 +1,40 @@
-# Portfolio site for Robin Moreno Rinding
+[![romori.dev](https://romori.dev/opengraph-image)](https://romori.dev)
 
-This portfolio site is built using the following languages and tools:
+# romori.dev
 
-### Frontend
+[![Deploy](https://github.com/RobinMoRi/portfolio-site/actions/workflows/deploy.yml/badge.svg)](https://github.com/RobinMoRi/portfolio-site/actions/workflows/deploy.yml)
+[![Uptime](https://github.com/RobinMoRi/portfolio-site/actions/workflows/uptime.yml/badge.svg)](https://github.com/RobinMoRi/portfolio-site/actions/workflows/uptime.yml)
 
-- Next.js 16 and React 19
-- TypeScript
-- Prismic for all content
-- Tailwind CSS 4
-- shadcn/ui components, added with `npx shadcn add <name>` into `components/ui` (so far only Kbd, the keycaps in the drone game)
-- PostHog for analytics
-- GitHub and Discord integrations through the API
+Robin Moreno Rinding's portfolio, built as a Linux desktop in the browser: windows, a terminal, a live chat, a drone game and a CV generated from the same content. The banner above is the picture the site shows when a link to it is shared; it's drawn by `portfolio-frontend/app/opengraph-image.tsx`.
 
-See [portfolio-frontend/README.md](portfolio-frontend/README.md) for how to update content and how the terminal works.
+## How it fits together
 
-### Backend
+| Folder | What it is |
+|---|---|
+| `portfolio-frontend/` | The site: Next.js 16, React 19, TypeScript and Tailwind CSS 4. All text comes from Prismic. See [its README](portfolio-frontend/README.md) for content and the terminal. |
+| `api/` | The API: Python, FastAPI and Pydantic. Serves the chat (through Discord), the GitHub repositories, the CV as a PDF and the site's own events. |
+| `caddy/` | The routes of Caddy, which receives all traffic and handles HTTPS. |
+| `monitoring/` | The OpenTelemetry Collector's config, for droplet and container metrics. |
+| `droplet/` | The droplet's login screen, prompt and Docker shortcuts. |
+| `scripts/` | The deploy script and the volume-size job. |
+| `docker-compose.yml` | Everything that runs on the droplet. |
 
-- Python
-- Fast API
-- Pydantic
+Both apps run in Docker on a DigitalOcean droplet, with DNS at Cloudflare. GitHub Actions builds the images, pushes them to Docker Hub and deploys them. PostHog gets the analytics, errors, logs and metrics.
 
-### Deployment and dev-environment
+The site uses [shadcn/ui](https://ui.shadcn.com) components, added with `npx shadcn add <name>` into `components/ui`. So far it uses only Kbd, the keycaps in the drone game.
 
-- Docker, Dockerhub
-- Github workflows
-- Hosted at Digital Ocean, DNS at Cloudflare
-- Caddy as ingress, with automatic HTTPS
+## Run it locally
+
+1. Put the API's secrets in `api/.env`. The chat needs `DISCORD_AUTH_TOKEN`, `DISCORD_BOT_ID` and `DISCORD_CHANNEL_ID`, and the `repos` command needs `VITE_GITHUB_API_TOKEN`. `DOCS_USERNAME` and `DOCS_PASSWORD` are the login for the API docs. `POSTHOG_KEY` (analytics) and `PRISMIC_ACCESS_TOKEN` (CV previews of unpublished content) are optional.
+2. Start the site, the API and Redis:
+
+   ```sh
+   docker compose -f docker-compose.local.yml up
+   ```
+
+3. Open <http://localhost:8000>. The API is on <http://localhost:8080>, and only accepts browser requests from the site's address.
+
+To run only the site, without Docker, see [portfolio-frontend/README.md](portfolio-frontend/README.md).
 
 ## CV
 
@@ -189,5 +198,3 @@ docker compose logs caddy | grep -i certificate
 ```
 
 Certificates live in the `caddy_data` volume. Keep that volume, or Caddy has to request every certificate again.
-
-My portfolio can be found here: [romori.dev](https://romori.dev/)
