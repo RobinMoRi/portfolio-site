@@ -4,6 +4,10 @@ const POSTHOG_HOST = "https://eu.i.posthog.com";
 const POSTHOG_ASSETS_HOST = "https://eu-assets.i.posthog.com";
 
 const nextConfig: NextConfig = {
+  // Builds a self-contained server in .next/standalone with only the files it
+  // needs, so the Docker image doesn't carry all of node_modules.
+  output: "standalone",
+
   images: {
     remotePatterns: [{ protocol: "https", hostname: "images.prismic.io" }],
   },
