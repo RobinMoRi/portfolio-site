@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 
 import { getSiteContent } from "@/lib/content";
+import { SITE_URL } from "@/lib/site";
 import { repositoryName } from "@/prismicio";
 
 import "./globals.css";
@@ -14,11 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: home.meta.title,
     description: home.meta.description,
-    metadataBase: new URL("https://romori.dev"),
+    metadataBase: new URL(SITE_URL),
     openGraph: {
       title: home.meta.title,
       description: home.meta.description,
-      url: "https://romori.dev",
+      url: SITE_URL,
       type: "website",
     },
   };

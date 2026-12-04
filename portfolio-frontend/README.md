@@ -81,6 +81,14 @@ PostHog loads only when `NEXT_PUBLIC_POSTHOG_KEY` is set at build time. In CI th
 - **Custom events:** `terminal_opened`, `terminal_command`, `easter_egg_found`, `chat_opened`, `chat_started`, `chat_message_sent` and `game_played` (see `lib/analytics.ts`). The site sends them to the API's `/api/v1/events`, which passes on only these events and values (`api/site_events.py`).
 - **CV downloads:** the API counts `cv_downloaded` when it serves the PDF, with `via` set to `link`, `terminal` or `direct`. It leaves out bots and link previews.
 
+## Search engines and AI assistants
+
+- **`/sitemap.xml`** (`app/sitemap.ts`): the page and the CV, dated by the latest publish in Prismic. Submit it once in Google Search Console.
+- **`/robots.txt`** (`app/robots.ts`): crawlers may read everything except the `/api/` routes. The CV is the one API route they may read. Cloudflare adds its own lines on top.
+- **`/llms.txt`** (`app/llms.txt/route.ts`): the about text, links, work, education and projects as plain Markdown, for AI assistants that can't run the desktop. See [llmstxt.org](https://llmstxt.org).
+
+All three are rebuilt with the page, so a publish in Prismic updates them.
+
 ## Develop
 
 ```sh
