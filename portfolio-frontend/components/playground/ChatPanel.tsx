@@ -745,6 +745,11 @@ function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (tex
         onSave(text);
       }}
     >
+      {/* Unlike a sent bubble: a label, and a field with a dashed outline. */}
+      <span className="flex items-center gap-1 font-mono text-[11px] text-accent">
+        <PencilIcon className="size-3" />
+        Editing message
+      </span>
       <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
       <input
         ref={field}
@@ -760,13 +765,14 @@ function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (tex
         maxLength={MESSAGE_MAX}
         aria-label="Edit your message"
         autoFocus
-        className="w-full rounded-2xl bg-accent px-3.5 py-2 text-sm text-white outline-none ring-2 ring-accent/40"
+        className="w-full rounded-2xl border border-dashed border-accent bg-accent/10 px-3.5 py-2 text-sm text-fg outline-none focus:border-solid focus:ring-2 focus:ring-accent/30"
       />
-      <span className="flex gap-3 font-mono text-[11px]">
-        <button type="button" onClick={onCancel} className="text-faint hover:text-fg">
+      <span className="flex items-center gap-3 font-mono text-[11px]">
+        <span className="hidden text-faint pointer-fine:inline">Esc to cancel · Enter to save</span>
+        <button type="button" onClick={onCancel} className="text-muted hover:text-fg">
           Cancel
         </button>
-        <button type="submit" className="text-accent hover:underline">
+        <button type="submit" className="rounded-full bg-accent px-2.5 py-0.5 font-sans text-xs font-medium text-white hover:bg-accent/85">
           Save
         </button>
       </span>
