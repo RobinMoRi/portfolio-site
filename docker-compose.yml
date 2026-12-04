@@ -37,6 +37,10 @@ services:
     restart: always
     # In memory only, capped at 32 MB; the oldest counters go first if full.
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+    # The image always declares a /data volume. Naming it keeps it readable in
+    # `docker volume ls` and the volume chart; it stays empty, as nothing is saved.
+    volumes:
+      - redis_data:/data
     mem_limit: 64m
     # No published ports: the API reaches Redis over portfolio-nw. Published
     # Docker ports bypass the droplet's ufw firewall and are open to the internet.
@@ -122,6 +126,7 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  redis_data:
 
 networks:
   portfolio-nw:
