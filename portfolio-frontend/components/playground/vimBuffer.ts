@@ -67,7 +67,10 @@ function wordForward(lines: string[], from: Pos): Pos {
     if (pos.row !== from.row && lines[pos.row].length === 0) break;
     pos = next(lines, pos);
   }
-  return pos ?? { row: lines.length - 1, col: Math.max(lines[lines.length - 1].length - 1, 0) };
+  // Past the last word: the end of the text, after its last character, so
+  // `dw` deletes the whole word. Moving the cursor there clamps it back onto
+  // the last character.
+  return pos ?? { row: lines.length - 1, col: lines[lines.length - 1].length };
 }
 
 function wordEnd(lines: string[], from: Pos): Pos {

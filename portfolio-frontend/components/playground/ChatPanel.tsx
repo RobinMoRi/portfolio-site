@@ -27,6 +27,8 @@ import {
   withMessage,
 } from "@/lib/chatThread";
 
+const LOAD_ERROR = "Couldn't load the conversation. Try again in a moment.";
+
 /**
  * The contents of the Messages window. Messages go to a Discord thread, and
  * Robin's replies there show up here. It polls only while the window is open.
@@ -51,10 +53,13 @@ export default function ChatPanel({ draft }: { draft: string }) {
     try {
       const latest = sortByTime(await getMessages(id));
       // The visitor may have left or switched conversations while this was loading.
-      if (readThreadId() === id) setMessages(latest);
+      if (readThreadId() !== id) return;
+      setMessages(latest);
+      // It loaded, so an earlier failed load no longer applies. Other errors stay.
+      setError((current) => (current === LOAD_ERROR ? "" : current));
     } catch (error) {
       reportError(error, "chat_load");
-      setError("Couldn't load the conversation. Try again in a moment.");
+      setError(LOAD_ERROR);
     }
   }, []);
 

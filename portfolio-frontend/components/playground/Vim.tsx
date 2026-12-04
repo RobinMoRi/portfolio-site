@@ -47,7 +47,10 @@ const QUIT_COMMANDS = new Set(["q", "quit", "wq", "x", "xit", "exit", "qa", "wqa
 const HISTORY_LIMIT = 100;
 
 export default function Vim({ file, focused, onQuit }: VimProps) {
-  const screenRef = useRef<HTMLDivElement>(null);
+  // A hidden text box takes the keys: phones only open their keyboard for a text field.
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // What the text box held after the last input event (see onInput).
+  const typed = useRef("");
   const [mode, setMode] = useState<Mode>("normal");
   const [buffer, setBuffer] = useState<Buffer>({ lines: [""], cursor: { row: 0, col: 0 } });
   const [command, setCommand] = useState("");
@@ -64,8 +67,12 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
   const wantCol = useRef(0);
 
   useEffect(() => {
-    if (focused) screenRef.current?.focus();
+    if (focused) focusInput();
   }, [focused]);
+
+  function focusInput() {
+    inputRef.current?.focus({ preventScroll: true });
+  }
 
   const { lines, cursor } = buffer;
   const showIntro = !file && !modified && lines.length === 1 && lines[0] === "" && mode !== "insert";
@@ -272,9 +279,11 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
     }
   }
 
-  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     const { key } = event;
     if (event.metaKey || (event.altKey && key.length > 1)) return;
+    // Android keyboards send "Unidentified" for letters; onInput reads those instead.
+    if (key === "Unidentified" || key === "Process" || event.nativeEvent.isComposing) return;
     event.preventDefault();
 
     if (event.ctrlKey) {
@@ -294,10 +303,46 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
       return;
     }
 
+    onKey(key);
+  }
+
+  function onKey(key: string) {
     if (mode === "insert") return onInsertKey(key);
     if (mode === "command") return onCommandKey(key);
     if (pending === "Z") return key === "Z" ? onQuit(false) : setPending("");
     onNormalKey(key);
+  }
+
+  /**
+   * Text that reached the text box without a usable keydown, as on Android.
+   * Its keyboard can build up a word in the box before committing it, so only
+   * the new part counts, and the box is emptied once the word is done.
+   */
+  function onInput(event: React.FormEvent<HTMLTextAreaElement>) {
+    const field = event.currentTarget;
+    const value = field.value;
+    const before = typed.current;
+    if (!(event.nativeEvent as InputEvent).isComposing) {
+      field.value = "";
+      typed.current = "";
+    } else {
+      typed.current = value;
+    }
+
+    if (value.length < before.length && before.startsWith(value)) return onKey("Backspace");
+    const text = value.startsWith(before) ? value.slice(before.length) : value;
+    if (!text) return;
+    if (text === "\n") return onKey("Enter");
+    const line = text.replace(/\n/g, "");
+    if (mode === "insert") return type(insertText(buffer, line));
+    if (mode === "command") return setCommand((current) => current + line);
+    // In normal mode every key is a command, so take them one at a time.
+    if (line.length === 1) onKey(line);
+  }
+
+  function onCompositionEnd(event: React.CompositionEvent<HTMLTextAreaElement>) {
+    event.currentTarget.value = "";
+    typed.current = "";
   }
 
   const bottom =
@@ -314,15 +359,27 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
 
   return (
     <div
-      ref={screenRef}
-      tabIndex={0}
-      onKeyDown={onKeyDown}
+      // A tap brings the keyboard back on phones.
+      onClick={focusInput}
       // Keeps the page's shortcuts (` for the terminal, the Konami code) out of vim.
       data-captures-keys=""
       role="application"
-      aria-label="vim. Type :q and press Enter to quit."
-      className="flex h-full flex-col bg-[#1e1e1e] font-mono text-[13px] leading-relaxed text-white/90 outline-none"
+      className="relative flex h-full flex-col bg-[#1e1e1e] font-mono text-[13px] leading-relaxed text-white/90 outline-none"
     >
+      <textarea
+        ref={inputRef}
+        onKeyDown={onKeyDown}
+        onInput={onInput}
+        onCompositionEnd={onCompositionEnd}
+        aria-label="vim. Type :q and press Enter to quit."
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        rows={1}
+        // 16px stops iOS from zooming in on focus.
+        className="pointer-events-none absolute top-0 left-0 size-px resize-none overflow-hidden text-[16px] opacity-0"
+      />
       <div className="relative min-h-0 flex-1 overflow-hidden px-3 pt-2">
         {lines.map((text, row) => (
           <div key={row} className="min-h-[1.6em] whitespace-pre">
@@ -363,6 +420,16 @@ export default function Vim({ file, focused, onQuit }: VimProps) {
       </div>
       <div className="flex justify-between gap-4 px-3 pb-1.5">
         <span className="min-w-0 truncate">{bottom}</span>
+        {/* Phone keyboards have no Esc key. */}
+        <button
+          type="button"
+          // Keeps the keyboard open.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => onKey("Escape")}
+          className="hidden shrink-0 rounded border border-white/30 px-2 text-white/80 pointer-coarse:inline"
+        >
+          Esc
+        </button>
         <span className="shrink-0 whitespace-pre text-white/60">
           {pending.padEnd(6)}
           {`${cursor.row + 1},${cursor.col + 1}`.padEnd(10)}All

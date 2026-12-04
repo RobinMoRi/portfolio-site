@@ -38,8 +38,9 @@ export function Drone({ onDone }: { onDone: () => void }) {
 }
 
 // ── Cruise control ─────────────────────────────────────────────────────
-// Three cars follow the cursor. Each one only looks at the car in front of it
-// and keeps a set gap: the predecessor-following topology from the thesis.
+// Three cars follow the cursor, or a finger on touch screens. Each one only
+// looks at the car in front of it and keeps a set gap: the
+// predecessor-following topology from the thesis.
 
 const CARS = 3;
 const GAP = 26;
@@ -49,15 +50,22 @@ export function Platoon() {
   const carRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    if (window.matchMedia("(pointer: coarse)").matches) return;
-
     const leader = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const cars = Array.from({ length: CARS }, () => ({ ...leader, angle: 0 }));
     let frame = 0;
 
-    function onMove(event: PointerEvent) {
+    function onPointer(event: PointerEvent) {
       leader.x = event.clientX;
       leader.y = event.clientY;
+    }
+
+    // A phone stops sending pointer events once it takes a drag as a scroll;
+    // touch events keep coming.
+    function onTouch(event: TouchEvent) {
+      const touch = event.touches[0];
+      if (!touch) return;
+      leader.x = touch.clientX;
+      leader.y = touch.clientY;
     }
 
     function step() {
@@ -83,10 +91,14 @@ export function Platoon() {
       frame = requestAnimationFrame(step);
     }
 
-    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("pointermove", onPointer);
+    window.addEventListener("touchmove", onTouch, { passive: true });
     frame = requestAnimationFrame(step);
     return () => {
-      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("touchmove", onTouch);
       cancelAnimationFrame(frame);
     };
   }, []);
