@@ -307,7 +307,8 @@ const COMMANDS: Record<string, Command> = {
     run: (_args, { print, actions }) => {
       const on = actions.toggleCruise();
       if (!on) return print.muted("Cruise control off.");
-      print.accent("Cruise control on. Move your mouse.");
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      print.accent(`Cruise control on. ${touch ? "Drag your finger across the screen." : "Move your mouse."}`);
       print.muted("Each car follows the one in front of it: the predecessor-following topology from Robin's thesis.");
     },
   },
