@@ -97,8 +97,17 @@ Every push to master builds the images, pushes them to Docker Hub, and then depl
 3. Restarts the changed containers.
 4. Reloads Caddy.
 5. Restarts the metrics collector, so it reads its config again.
+6. Installs the volume-size cron job, the login screen and the shell prompt.
 
 To deploy without a push, run the workflow from the Actions tab.
+
+### Login screen and prompt on the droplet
+
+Every SSH login, for root and every other user, shows `droplet/motd.sh`: a romori.dev banner, then uptime and load, RAM, swap, disk, whether a reboot is waiting, each container and its status, and the commit last deployed. Values turn yellow and then red as they get worse (RAM at 80% and 90%, swap at 25% and 50%, disk at 70% and 85%), and a stopped container shows a red dot.
+
+`droplet/prompt.sh` sets the prompt for every user: a blue PROD badge, the user, host, folder and git branch, and the exit code of a failed command. As root it adds a red ROOT badge, shows the name in red and ends with `#`.
+
+The deploy installs them as `/etc/update-motd.d/60-romori` and `/etc/portfolio-prompt.sh`, adds one line to `/etc/bash.bashrc` that loads the prompt, and turns off Ubuntu's own help and news text at login. To see the login screen without logging in again, run `run-parts /etc/update-motd.d/`.
 
 ### Set it up
 

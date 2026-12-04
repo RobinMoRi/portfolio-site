@@ -29,5 +29,14 @@ printf '*/15 * * * * root %s/scripts/volume-metrics.sh 2>&1 | logger -t volume-m
   > /etc/cron.d/portfolio-volume-metrics
 chmod 644 /etc/cron.d/portfolio-volume-metrics
 
+# The login screen and the shell prompt, for every user (see droplet/).
+install -m 755 droplet/motd.sh /etc/update-motd.d/60-romori
+install -m 644 droplet/prompt.sh /etc/portfolio-prompt.sh
+grep -q portfolio-prompt /etc/bash.bashrc ||
+  printf '\n# romori.dev prompt, added by portfolio-site/scripts/deploy.sh\n[ -f /etc/portfolio-prompt.sh ] && . /etc/portfolio-prompt.sh\n' \
+    >> /etc/bash.bashrc
+# Ubuntu's own login text (help links and news) would push the status off screen.
+chmod -x /etc/update-motd.d/10-help-text /etc/update-motd.d/50-motd-news 2>/dev/null || true
+
 # Remove the images the new ones replaced.
 docker image prune -f
