@@ -107,7 +107,20 @@ Every SSH login, for root and every other user, shows `droplet/motd.sh`: a romor
 
 `droplet/prompt.sh` sets the prompt for every user: a blue PROD badge, the user, host, folder and git branch, and the exit code of a failed command. As root it adds a red ROOT badge, shows the name in red and ends with `#`.
 
-The deploy installs them as `/etc/update-motd.d/60-romori` and `/etc/portfolio-prompt.sh`, adds one line to `/etc/bash.bashrc` that loads the prompt, and turns off Ubuntu's own help and news text at login. To see the login screen without logging in again, run `run-parts /etc/update-motd.d/`.
+`droplet/docker.sh` adds Docker shortcuts for every user; `dhelp` lists them. A container name can be any unique part of it (`api`, `redis`, `caddy`):
+
+| Shortcut | Does |
+|---|---|
+| `dps` | every container with a coloured status dot, its image and ports |
+| `dstats` | CPU, memory, network and disk per container, busiest memory first |
+| `dlogs <name> [lines]` | follows the logs, with errors in red and warnings in yellow |
+| `dsh <name>` | opens a shell inside the container |
+| `drestart <name>` | restarts the container |
+| `dimages` | images by size, unused ones marked |
+| `ddisk` | space used by images, containers and volumes |
+| `dc <command>` | `docker compose` for the site from any folder |
+
+The deploy installs them as `/etc/update-motd.d/60-romori`, `/etc/portfolio-prompt.sh` and `/etc/portfolio-docker.sh`, adds lines to `/etc/bash.bashrc` that load the prompt and the shortcuts, and turns off Ubuntu's own help and news text at login. To see the login screen without logging in again, run `run-parts /etc/update-motd.d/`.
 
 ### Set it up
 

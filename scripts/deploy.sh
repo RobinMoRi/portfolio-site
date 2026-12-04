@@ -35,6 +35,10 @@ install -m 644 droplet/prompt.sh /etc/portfolio-prompt.sh
 grep -q portfolio-prompt /etc/bash.bashrc ||
   printf '\n# romori.dev prompt, added by portfolio-site/scripts/deploy.sh\n[ -f /etc/portfolio-prompt.sh ] && . /etc/portfolio-prompt.sh\n' \
     >> /etc/bash.bashrc
+# Docker shortcuts such as dps and dlogs (see droplet/docker.sh; type dhelp).
+install -m 644 droplet/docker.sh /etc/portfolio-docker.sh
+grep -q portfolio-docker /etc/bash.bashrc ||
+  printf '[ -f /etc/portfolio-docker.sh ] && . /etc/portfolio-docker.sh\n' >> /etc/bash.bashrc
 # Ubuntu's own login text (help links and news) would push the status off screen.
 chmod -x /etc/update-motd.d/10-help-text /etc/update-motd.d/50-motd-news 2>/dev/null || true
 
