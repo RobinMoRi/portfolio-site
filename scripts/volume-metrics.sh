@@ -1,6 +1,6 @@
 #!/bin/sh
-# Sends the size of each Docker volume, and of Redis's data folder, to
-# PostHog Metrics as docker.volume.size, grouped by volume.name.
+# Sends the size of each Docker volume to PostHog Metrics as
+# docker.volume.size, grouped by volume.name.
 #
 # Runs as root every 15 minutes from cron (deploy.sh installs the entry):
 # only root can read /var/lib/docker. It sends the sizes to the local
@@ -28,11 +28,6 @@ for volume in $(docker volume ls -q); do
   path="$(docker volume inspect -f '{{.Mountpoint}}' "$volume")"
   add "$volume" "$(du -sb "$path" | cut -f1)"
 done
-
-# Redis keeps its data in a folder of the repository, not a volume.
-if [ -d backend/redis/data ]; then
-  add "redis-data" "$(du -sb backend/redis/data | cut -f1)"
-fi
 
 [ -n "$points" ] || exit 0
 
