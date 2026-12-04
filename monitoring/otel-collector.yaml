@@ -4,9 +4,9 @@
 # - docker_stats: CPU, memory, network and disk traffic per container, plus
 #   restarts and uptime. It reads Docker through docker-proxy, which only
 #   allows reading (see docker-compose.yml).
-# - host_metrics: the droplet's CPU, memory, swap, load and disk space, read
-#   from the host's /proc, /sys and filesystems mounted at /hostfs. (Network
-#   traffic comes per container from docker_stats.)
+# - host_metrics: the droplet's CPU, memory, swap, load, disk space and disk
+#   I/O, read from the host's /proc, /sys and filesystems mounted at /hostfs.
+#   (Network traffic comes per container from docker_stats.)
 # - otlp: metrics sent in by scripts on the droplet, such as the volume sizes
 #   from scripts/volume-metrics.sh. Docker publishes it only on 127.0.0.1.
 
@@ -45,6 +45,12 @@ receivers:
         metrics:
           system.paging.utilization:
             enabled: true
+      # Disk activity of the whole droplet, including Docker itself and
+      # system updates: bytes and operations read and written, per device.
+      disk:
+        exclude:
+          match_type: regexp
+          devices: ["^loop[0-9]+$", "^ram[0-9]+$"]
       filesystem:
         metrics:
           system.filesystem.utilization:
