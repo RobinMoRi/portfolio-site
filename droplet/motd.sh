@@ -88,4 +88,5 @@ if [ -d "$REPO/.git" ]; then
   [ -n "$deployed" ] && line "Deployed" "$deployed"
 fi
 line "Monitoring" "${dim}PostHog → Dashboards → Droplet & containers$reset"
+line "Shortcuts" "${dim}dhelp for Docker shortcuts: dps, dstats, dlogs api$reset"
 echo
