@@ -28,20 +28,18 @@ services:
     networks:
       - portfolio-nw
 
+  # Holds only the API's rate-limit counters (fastapi-limiter), which can be
+  # lost on a restart, so nothing is saved to disk. Plain Redis does the job in
+  # about 40 MB; Redis Stack was about 900 MB of modules the API never used.
   redis-prod:
-    image: redis/redis-stack:latest
+    image: redis:7-alpine
     container_name: portfolio-redis
     restart: always
+    # In memory only, capped at 32 MB; the oldest counters go first if full.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 64m
     # No published ports: the API reaches Redis over portfolio-nw. Published
     # Docker ports bypass the droplet's ufw firewall and are open to the internet.
-    volumes:
-      - ./backend/redis/data:/root/redis
-      - ./backend/redis/redis.conf:/usr/local/etc/redis/redis.conf
-    env_file:
-      - /etc/secrets/portfolio.env
-    environment:
-      - REDIS_PORT=6380
-      - REDIS_DATABASES=16
     networks:
       - portfolio-nw
 
