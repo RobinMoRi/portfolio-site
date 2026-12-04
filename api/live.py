@@ -2,11 +2,13 @@
 Pushes new chat messages to the visitors who have that conversation open,
 with Server-Sent Events. gateway.py feeds it the messages from Discord.
 
-The browser gets five kinds of events:
+The browser gets six kinds of events:
 - status: {"live": true|false}, whether messages are being pushed right now.
   While false, the browser falls back to polling.
 - message: a new message, in the same shape as GET /thread/messages.
 - edit: a message was edited, with its new text and edited_timestamp.
+- reaction: someone added or removed a reaction; fetch the conversation again
+  for the new counts.
 - resync: the push connection to Discord was down for a while; fetch the
   conversation again, since messages may have been missed.
 - typing: Robin is typing a reply. Discord repeats it about every 8 seconds
@@ -81,6 +83,15 @@ def publish_edit(message: dict[str, Any]) -> None:
     payload = public_message(message)
     for queue in queues:
         _put(queue, ("edit", payload))
+
+
+def publish_reaction(event: dict[str, Any]) -> None:
+    """Called by the gateway when a reaction is added or removed."""
+    queues = _subscribers.get(str(event.get("channel_id")))
+    if not queues:
+        return
+    for queue in queues:
+        _put(queue, ("reaction", {"message_id": event.get("message_id")}))
 
 
 def publish_typing(event: dict[str, Any]) -> None:

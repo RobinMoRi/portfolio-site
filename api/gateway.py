@@ -31,8 +31,16 @@ log = logging.getLogger(__name__)
 GATEWAY_URL = os.getenv("DISCORD_GATEWAY_URL", "wss://gateway.discord.gg/?v=10&encoding=json")
 
 # Messages in the server (GUILD_MESSAGES), with their text (MESSAGE_CONTENT),
-# and who is typing (GUILD_MESSAGE_TYPING).
-INTENTS = (1 << 9) | (1 << 11) | (1 << 15)
+# their reactions (GUILD_MESSAGE_REACTIONS) and who is typing
+# (GUILD_MESSAGE_TYPING).
+INTENTS = (1 << 9) | (1 << 10) | (1 << 11) | (1 << 15)
+
+REACTION_EVENTS = {
+    "MESSAGE_REACTION_ADD",
+    "MESSAGE_REACTION_REMOVE",
+    "MESSAGE_REACTION_REMOVE_ALL",
+    "MESSAGE_REACTION_REMOVE_EMOJI",
+}
 
 # Close codes where reconnecting can't help, such as a wrong token (4004) or
 # the Message Content intent not being turned on (4014).
@@ -133,6 +141,8 @@ def _dispatch(kind: str | None, data: dict[str, Any]) -> None:
         live.publish_message(data)
     elif kind == "MESSAGE_UPDATE":
         live.publish_edit(data)
+    elif kind in REACTION_EVENTS:
+        live.publish_reaction(data)
     elif kind == "TYPING_START":
         live.publish_typing(data)
 

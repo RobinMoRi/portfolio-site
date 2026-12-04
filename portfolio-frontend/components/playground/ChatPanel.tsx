@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { reportError, track } from "@/lib/analytics";
 import {
+  editMessage,
   getLoginId,
   getMessages,
   loginToThread,
+  REACTIONS,
   sendMessage,
+  setReaction,
   startThread,
   type DiscordMessage,
 } from "@/lib/api/discord";
@@ -124,6 +127,33 @@ export default function ChatPanel({ draft }: { draft: string }) {
     }
   }
 
+  /** Saves an edit to one of the visitor's messages; false if it failed. */
+  async function edit(id: string, messageId: string, content: string) {
+    setError("");
+    try {
+      setMessages((current) => withEdit(current, { ...current.find((m) => m.id === messageId)!, content }));
+      const edited = await editMessage(id, messageId, content);
+      setMessages((current) => withEdit(current, edited));
+      return true;
+    } catch (error) {
+      reportError(error, "chat_edit");
+      setError("Couldn't save that edit. Try again in a moment.");
+      await refresh(id);
+      return false;
+    }
+  }
+
+  async function react(id: string, messageId: string, emoji: string) {
+    setError("");
+    try {
+      const updated = await setReaction(id, messageId, emoji);
+      setMessages((current) => withEdit(current, updated));
+    } catch (error) {
+      reportError(error, "chat_react");
+      setError("Couldn't add that reaction. Try again in a moment.");
+    }
+  }
+
   // Hide the typing indicator when it runs out.
   useEffect(() => {
     if (!typingUntil) return;
@@ -174,6 +204,8 @@ export default function ChatPanel({ draft }: { draft: string }) {
           loginId={loginId}
           error={error}
           onSend={(message) => void send(threadId, message)}
+          onEdit={(messageId, content) => edit(threadId, messageId, content)}
+          onReact={(messageId, emoji) => void react(threadId, messageId, emoji)}
           onLeave={leave}
         />
       ) : (
@@ -305,10 +337,13 @@ type ConversationProps = {
   loginId: string;
   error: string;
   onSend: (message: string) => void;
+  onEdit: (messageId: string, content: string) => Promise<boolean>;
+  onReact: (messageId: string, emoji: string) => void;
   onLeave: () => void;
 };
 
-function Conversation({ messages, pending, typing, robinActiveAt, loginId, error, onSend, onLeave }: ConversationProps) {
+function Conversation(props: ConversationProps) {
+  const { messages, pending, typing, robinActiveAt, loginId, error, onSend, onEdit, onReact, onLeave } = props;
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -350,25 +385,15 @@ function Conversation({ messages, pending, typing, robinActiveAt, loginId, error
         )}
 
         <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
-          {messages.map((item) => {
-            const fromVisitor = isFromVisitor(item);
-            return (
-              <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
-                <span
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                    fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
-                  }`}
-                >
-                  {item.content}
-                </span>
-                <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
-                  {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
-                  {item.edited_timestamp && " · edited"}
-                  {item.id === lastVisitorId && <Receipt kind={receiptFor(item)} />}
-                </span>
-              </li>
-            );
-          })}
+          {messages.map((item) => (
+            <ChatMessage
+              key={item.id}
+              item={item}
+              receipt={item.id === lastVisitorId ? receiptFor(item) : undefined}
+              onEdit={onEdit}
+              onReact={onReact}
+            />
+          ))}
           {pending.map((line) => (
             <li key={`pending-${line.key}`} className="flex flex-col items-end">
               <span
@@ -441,6 +466,159 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint && <span className="text-xs text-faint">{hint}</span>}
     </label>
+  );
+}
+
+type ChatMessageProps = {
+  item: DiscordMessage;
+  /** Shown on the visitor's newest message only. */
+  receipt?: ReceiptKind;
+  onEdit: (messageId: string, content: string) => Promise<boolean>;
+  onReact: (messageId: string, emoji: string) => void;
+};
+
+/**
+ * One message with its reactions. Every message can get one reaction from the
+ * visitor; their own messages can also be edited.
+ */
+function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
+  const fromVisitor = isFromVisitor(item);
+  const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const reactions = item.reactions ?? [];
+  const mine = reactions.find((reaction) => reaction.visitor)?.emoji ?? "";
+
+  async function save(content: string) {
+    const text = content.trim();
+    if (!text || text === item.content) return setEditing(false);
+    setEditing(false);
+    // On failure the message goes back to its old text and the error shows below.
+    await onEdit(item.id, text);
+  }
+
+  // Picking the current reaction again takes it away.
+  function choose(emoji: string) {
+    setPicking(false);
+    onReact(item.id, emoji === mine ? "" : emoji);
+  }
+
+  return (
+    <li className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
+      {editing ? (
+        <EditForm initial={item.content} onSave={(text) => void save(text)} onCancel={() => setEditing(false)} />
+      ) : (
+        <span
+          className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+            fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
+          }`}
+        >
+          {item.content}
+        </span>
+      )}
+
+      {reactions.length > 0 && (
+        <span className="mt-1 flex gap-1 text-sm">
+          {reactions.map((reaction) =>
+            reaction.visitor ? (
+              <button
+                key={reaction.emoji}
+                type="button"
+                onClick={() => choose(reaction.emoji)}
+                aria-label={`Remove your ${reaction.emoji} reaction`}
+                className="rounded-full bg-card px-1.5 ring-1 ring-accent"
+              >
+                {reaction.emoji}
+                {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
+              </button>
+            ) : (
+              <span key={reaction.emoji} className="rounded-full bg-card px-1.5" title="Robin reacted">
+                {reaction.emoji}
+                {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
+              </span>
+            ),
+          )}
+        </span>
+      )}
+
+      {picking && (
+        <span role="group" aria-label="Pick a reaction" className="mt-1 flex gap-0.5 rounded-full bg-card px-1.5 py-0.5">
+          {REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-pressed={emoji === mine}
+              onClick={() => choose(emoji)}
+              className={`rounded-full px-1 text-base hover:bg-line ${emoji === mine ? "bg-line" : ""}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </span>
+      )}
+
+      <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+        {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
+        {item.edited_timestamp && " · edited"}
+        {!editing && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)} className="hover:text-accent">
+              React
+            </button>
+            {fromVisitor && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicking(false);
+                    setEditing(true);
+                  }}
+                  className="hover:text-accent"
+                >
+                  Edit
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {receipt && <Receipt kind={receipt} />}
+      </span>
+    </li>
+  );
+}
+
+function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+
+  return (
+    <form
+      className="flex w-full max-w-[85%] flex-col items-end gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(text);
+      }}
+    >
+      <input
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onCancel();
+        }}
+        maxLength={MESSAGE_MAX}
+        aria-label="Edit your message"
+        autoFocus
+        className="w-full rounded-2xl bg-accent px-3.5 py-2 text-sm text-white outline-none ring-2 ring-accent/40"
+      />
+      <span className="flex gap-3 font-mono text-[11px]">
+        <button type="button" onClick={onCancel} className="text-faint hover:text-fg">
+          Cancel
+        </button>
+        <button type="submit" className="text-accent hover:underline">
+          Save
+        </button>
+      </span>
+    </form>
   );
 }
 

@@ -1,6 +1,10 @@
-from typing import Optional, List
-from pydantic import BaseModel
+from typing import Any, Optional, List
+from pydantic import BaseModel, field_validator
 from datetime import datetime
+
+# The reactions a visitor can pick, one per message. A fixed set, so the API
+# never has to tell an emoji from any other text.
+REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
 
 class ThreadMetadata(BaseModel):
@@ -56,6 +60,19 @@ class InitThreadData(BaseModel):
     meta: str
 
 
+class EditMessageData(BaseModel):
+    thread_id: str
+    message_id: str
+    message: str
+
+
+class ReactionData(BaseModel):
+    thread_id: str
+    message_id: str
+    # One of REACTIONS, or "" to take the visitor's reaction away.
+    emoji: str
+
+
 class MessageDataResponse(BaseModel):
     message: str
     thread_id: str
@@ -84,6 +101,14 @@ class Embed(BaseModel):
     content_scan_version: Optional[int]
 
 
+class Reaction(BaseModel):
+    emoji: str
+    count: int
+    # Whether the visitor reacted: visitors react through the bot, so this is
+    # Discord's `me`. Everyone else who reacted is Robin.
+    visitor: bool
+
+
 class Message(BaseModel):
     id: str
     type: int
@@ -92,3 +117,19 @@ class Message(BaseModel):
     timestamp: str
     edited_timestamp: Optional[str]
     author: User
+    reactions: List[Reaction] = []
+
+    @field_validator("reactions", mode="before")
+    @classmethod
+    def from_discord(cls, value: Any) -> list:
+        """Discord's reactions, minus custom server emoji, which the site can't show."""
+        reactions = []
+        for reaction in value or []:
+            if "visitor" in reaction:
+                reactions.append(reaction)
+                continue
+            emoji = reaction.get("emoji") or {}
+            if emoji.get("id") or not emoji.get("name"):
+                continue
+            reactions.append({"emoji": emoji["name"], "count": reaction.get("count", 1), "visitor": bool(reaction.get("me"))})
+        return reactions

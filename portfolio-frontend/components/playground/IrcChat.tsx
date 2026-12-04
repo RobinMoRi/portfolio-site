@@ -4,12 +4,16 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { reportError, track } from "@/lib/analytics";
 import {
+  editMessage,
   getLoginId,
   getMessages,
   loginToThread,
+  REACTIONS,
   sendMessage,
+  setReaction,
   startThread,
   type DiscordMessage,
+  type Reaction,
 } from "@/lib/api/discord";
 import {
   EMAIL_PATTERN,
@@ -31,6 +35,16 @@ import {
 import { keepFocusUnlessSelecting } from "./focus";
 
 const CHANNEL = "#robin";
+
+// Words for /react, since emoji are hard to type in a terminal.
+const REACTION_WORDS: Record<string, string> = {
+  like: "👍",
+  love: "❤️",
+  haha: "😂",
+  wow: "😮",
+  sad: "😢",
+  thanks: "🙏",
+};
 
 /** What the chat should do as soon as it opens. */
 export type ChatStart = { send?: string; login?: string };
@@ -257,6 +271,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       case "help":
         note("/login <id>   continue a conversation from another device");
         note("/id           show your login ID");
+        note("/edit <text>  change your last message");
+        note("/react <like|love|haha|wow|sad|thanks>  react to Robin's last message; /react off removes it");
         note("/logout       leave the conversation on this device");
         note("/clear        clear the screen");
         note("/quit         back to the shell (or press Ctrl+C or Esc)");
@@ -284,6 +300,42 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         }
         if (id) return note(`Your login ID is ${id}.`, { copy: id });
         return note("Couldn't fetch your login ID right now. Try /id again in a moment.", { tone: "error" });
+      }
+      case "edit": {
+        const current = readThreadId();
+        const last = messages.findLast(isFromVisitor);
+        const newText = text.replace(/^\/\S+\s*/, "").trim();
+        if (!current || !last) return note("You haven't sent anything to edit yet.");
+        if (!newText) return note("Usage: /edit <new text>. It replaces your last message.");
+        if (newText.length > MESSAGE_MAX) return note(`Please keep it under ${MESSAGE_MAX} characters.`, { tone: "error" });
+        setBusy(true);
+        try {
+          const edited = await editMessage(current, last.id, newText);
+          setMessages((existing) => withEdit(existing, edited));
+        } catch (error) {
+          reportError(error, "chat_edit");
+          note("Couldn't save that edit. Try again in a moment.", { tone: "error" });
+        }
+        setBusy(false);
+        return;
+      }
+      case "react": {
+        const current = readThreadId();
+        const last = messages.findLast((message) => !isFromVisitor(message));
+        const word = (args[0] ?? "").toLowerCase();
+        const emoji = word === "off" || word === "none" ? "" : (REACTION_WORDS[word] ?? (REACTIONS.includes(args[0]) ? args[0] : undefined));
+        if (!current || !last) return note("Robin hasn't replied yet, so there's nothing to react to.");
+        if (emoji === undefined) return note("Usage: /react like, love, haha, wow, sad or thanks. /react off removes it.");
+        setBusy(true);
+        try {
+          const updated = await setReaction(current, last.id, emoji);
+          setMessages((existing) => withEdit(existing, updated));
+        } catch (error) {
+          reportError(error, "chat_react");
+          note("Couldn't add that reaction. Try again in a moment.", { tone: "error" });
+        }
+        setBusy(false);
+        return;
       }
       case "logout":
         saveThreadId("", "terminal");
@@ -325,7 +377,14 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     ...messages.map((message) => ({
       key: `m-${message.id}`,
       time: message.timestamp,
-      node: <Said nick={isFromVisitor(message) ? "you" : "robin"} text={message.content} edited={Boolean(message.edited_timestamp)} />,
+      node: (
+        <Said
+          nick={isFromVisitor(message) ? "you" : "robin"}
+          text={message.content}
+          edited={Boolean(message.edited_timestamp)}
+          reactions={message.reactions}
+        />
+      ),
     })),
     ...pending.map((line) => ({
       key: `p-${line.id}`,
@@ -397,15 +456,18 @@ function checkMessage(text: string): string | null {
   return null;
 }
 
-type SaidProps = { nick: "you" | "robin"; text: string; pending?: boolean; edited?: boolean };
+type SaidProps = { nick: "you" | "robin"; text: string; pending?: boolean; edited?: boolean; reactions?: Reaction[] };
 
-function Said({ nick, text, pending, edited }: SaidProps) {
+function Said({ nick, text, pending, edited, reactions }: SaidProps) {
   return (
     <span className={pending ? "opacity-50" : undefined}>
       <span className="text-white/40">&lt;</span>
       <span className={nick === "robin" ? "font-semibold text-[#8ae234]" : "font-semibold text-accent"}>{nick}</span>
       <span className="text-white/40">&gt;</span> {text}
       {edited && <span className="text-white/40"> (edited)</span>}
+      {reactions && reactions.length > 0 && (
+        <span className="text-white/60"> [{reactions.map((reaction) => reaction.emoji).join(" ")}]</span>
+      )}
     </span>
   );
 }

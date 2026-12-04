@@ -155,6 +155,8 @@ export function watchThread(threadId: string, { refresh, onMessage, onEdit, onTy
   source.addEventListener("resync", refresh);
   source.addEventListener("message", (event) => onMessage(JSON.parse((event as MessageEvent).data)));
   source.addEventListener("edit", (event) => onEdit?.(JSON.parse((event as MessageEvent).data)));
+  // The event only says which message changed; the counts come with the conversation.
+  source.addEventListener("reaction", refresh);
   source.addEventListener("typing", (event) => onTyping?.(Number(JSON.parse((event as MessageEvent).data).seconds) || 10));
   // EventSource reconnects by itself; poll quickly until it's back.
   source.addEventListener("error", () => setLive(false));
@@ -170,7 +172,9 @@ export function watchThread(threadId: string, { refresh, onMessage, onEdit, onTy
  * shown yet is left out: the next load brings it, already edited.
  */
 export function withEdit(messages: DiscordMessage[], message: DiscordMessage): DiscordMessage[] {
-  return messages.map((existing) => (existing.id === message.id ? message : existing));
+  return messages.map((existing) =>
+    existing.id === message.id ? { ...message, reactions: message.reactions ?? existing.reactions } : existing,
+  );
 }
 
 /** Adds a pushed message to a conversation, once, in time order. */
