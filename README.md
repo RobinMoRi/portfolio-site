@@ -73,6 +73,16 @@ Both the site and the API send to the same PostHog project in the EU cloud. Neit
   - **Setup:** it's on when `POSTHOG_KEY=phc_…` is in `/etc/secrets/portfolio.env` on the server.
 - **Privacy:** nothing sent contains names, emails, message text or login IDs.
 
+### Droplet and container metrics
+
+An OpenTelemetry Collector (`otel-collector` in `docker-compose.yml`, config in `monitoring/otel-collector.yaml`) sends these to PostHog Metrics once a minute, under the service name `portfolio-vm`:
+
+- **Per container:** CPU (`container.cpu.utilization`), memory (`container.memory.usage.total`, `container.memory.percent`), network and disk traffic, restarts and uptime. Filter or group by `container.name`.
+- **Droplet:** CPU (`system.cpu.utilization`), memory (`system.memory.usage`, `system.memory.utilization`), load (`system.cpu.load_average.1m`) and disk space per filesystem (`system.filesystem.usage`, `system.filesystem.utilization`).
+- **Memory leaks:** a container whose memory keeps climbing over days in `container.memory.usage.total`.
+- **Docker access:** the collector reads container stats through `docker-proxy`, which allows only read requests, on a network of its own.
+- **Setup:** put the same `POSTHOG_KEY=phc_…` in `/etc/secrets/metrics.env` on the server. The collector gets only that file, not `portfolio.env` with the other tokens. The deploy restarts the collector, so config changes take effect on the next deploy.
+
 ### Uptime
 
 `.github/workflows/uptime.yml` checks every 10 minutes that romori.dev and the API answer. A failed run emails you. The containers restart on their own after a crash or a reboot (`restart: unless-stopped`).
@@ -85,6 +95,7 @@ Every push to master builds the images, pushes them to Docker Hub, and then depl
 2. Pulls the new images.
 3. Restarts the changed containers.
 4. Reloads Caddy.
+5. Restarts the metrics collector, so it reads its config again.
 
 To deploy without a push, run the workflow from the Actions tab.
 
