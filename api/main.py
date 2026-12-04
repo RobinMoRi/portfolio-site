@@ -273,8 +273,10 @@ async def stream_thread_messages(thread_id: str):
     )
 
 
+# Counted per IP, so every tab and device on one network shares it. While
+# replies can't be pushed live, each open chat polls 12 times a minute.
 @thread_router.get(
-    "/messages", dependencies=[Depends(RateLimiter(times=20, minutes=1))]
+    "/messages", dependencies=[Depends(RateLimiter(times=60, minutes=1))]
 )
 def get_thread_message(thread_id: str) -> list[Message]:
     api = DiscordApi()
