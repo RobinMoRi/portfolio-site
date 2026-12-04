@@ -18,5 +18,9 @@ docker compose up -d
 # takes effect only after a reload.
 docker compose exec -T -w /etc/caddy caddy caddy reload
 
+# The collector reads its config only at start, and the config is mounted
+# from the repository too.
+docker compose restart otel-collector
+
 # Remove the images the new ones replaced.
 docker image prune -f

@@ -1,0 +1,100 @@
+# OpenTelemetry Collector: sends the droplet's and the containers' metrics to
+# PostHog Metrics once a minute, next to the API's request metrics.
+#
+# - docker_stats: CPU, memory, network and disk traffic per container, plus
+#   restarts and uptime. It reads Docker through docker-proxy, which only
+#   allows reading (see docker-compose.yml).
+# - hostmetrics: the droplet's CPU, memory, load and disk space, read from
+#   the host's /proc, /sys and filesystems mounted at /hostfs. (Network
+#   traffic comes per container from docker_stats.)
+
+receivers:
+  docker_stats:
+    endpoint: tcp://docker-proxy:2375
+    collection_interval: 60s
+    timeout: 20s
+    metrics:
+      container.restarts:
+        enabled: true
+      container.uptime:
+        enabled: true
+
+  hostmetrics:
+    root_path: /hostfs
+    collection_interval: 60s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      load: {}
+      filesystem:
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+        # Only real disks: no Docker overlays, memory-backed or kernel filesystems.
+        exclude_fs_types:
+          match_type: strict
+          fs_types:
+            - autofs
+            - binfmt_misc
+            - bpf
+            - cgroup
+            - cgroup2
+            - configfs
+            - debugfs
+            - devpts
+            - devtmpfs
+            - fusectl
+            - hugetlbfs
+            - mqueue
+            - nsfs
+            - overlay
+            - proc
+            - pstore
+            - securityfs
+            - squashfs
+            - sysfs
+            - tmpfs
+            - tracefs
+        exclude_mount_points:
+          match_type: regexp
+          mount_points:
+            - ^/(dev|proc|sys|run|snap|var/lib/docker)(/.*)?$
+
+processors:
+  # Stops reading before the collector outgrows its memory limit.
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 100
+    spike_limit_mib: 20
+  resource:
+    attributes:
+      - key: service.name
+        value: portfolio-vm
+        action: upsert
+  batch:
+    timeout: 30s
+
+exporters:
+  otlphttp/posthog:
+    metrics_endpoint: https://eu.i.posthog.com/i/v1/metrics
+    headers:
+      Authorization: Bearer ${env:POSTHOG_KEY}
+
+service:
+  pipelines:
+    metrics:
+      receivers: [docker_stats, hostmetrics]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlphttp/posthog]
+  telemetry:
+    logs:
+      level: warn
+    # The collector's own metrics aren't needed, and this keeps port 8888 closed.
+    metrics:
+      level: none

@@ -73,6 +73,50 @@ services:
     networks:
       - portfolio-nw
 
+  # ── Metrics ────────────────────────────────────────────────────────────
+  # The droplet's and the containers' CPU, memory and disk go to PostHog
+  # Metrics once a minute. See monitoring/otel-collector.yaml.
+
+  # Reading container stats needs the Docker socket, which can also start,
+  # stop and change containers. This proxy passes on only read requests
+  # (POST is off) for containers, and sits on its own network, so only the
+  # collector can reach it.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: docker-proxy
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - POST=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 64m
+    networks:
+      - metrics-nw
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    container_name: otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/otel-collector.yaml"]
+    # Only POSTHOG_KEY, not portfolio.env, so the collector never sees the
+    # Discord and GitHub tokens. Without the file the collector still starts,
+    # but PostHog turns its metrics away.
+    env_file:
+      - path: /etc/secrets/metrics.env
+        required: false
+    volumes:
+      # The folder, not the file, for the same reason as Caddy's.
+      - ./monitoring:/etc/otelcol:ro
+      # The droplet's own filesystems and /proc, read-only, for CPU, memory,
+      # load and disk space.
+      - /:/hostfs:ro
+    mem_limit: 128m
+    depends_on:
+      - docker-proxy
+    networks:
+      - metrics-nw
+
 volumes:
   caddy_data:
   caddy_config:
@@ -80,4 +124,7 @@ volumes:
 networks:
   portfolio-nw:
     name: portfolio-nw
+    driver: bridge
+  metrics-nw:
+    name: metrics-nw
     driver: bridge
