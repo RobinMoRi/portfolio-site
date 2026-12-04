@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Kbd } from "@/components/ui/kbd";
 import { track } from "@/lib/analytics";
 
 import { APPS, type AppId } from "../types";
@@ -459,21 +460,19 @@ function EvalReport(props: { result: Report; best: number; onAgain: () => void; 
 
 // ── Small parts ────────────────────────────────────────────────────────
 
-/** Key names as they're printed on the visitor's keyboard: symbols on a Mac, words elsewhere. */
-const KEYS = isMac() ? { enter: "⏎", escape: "⎋", space: "␣" } : { enter: "Enter", escape: "Esc", space: "Space" };
+/** Key names as macOS menus show them on a Mac (↩ for Return), and as words elsewhere. */
+const KEYS = isMac()
+  ? { enter: "↩", escape: "Esc", space: "Space" }
+  : { enter: "Enter", escape: "Esc", space: "Space" };
 
 function isMac() {
   if (typeof navigator === "undefined") return false;
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
-/** A key on the keyboard. Hidden on touch screens, which have none. */
+/** A key on the keyboard, drawn with shadcn's Kbd. Hidden on touch screens, which have none. */
 function Key({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-md border border-white/30 bg-white/10 px-1.5 font-sans text-[14px] leading-tight font-bold text-current shadow-[0_1px_0_rgb(255_255_255/0.2)] pointer-coarse:hidden">
-      {children}
-    </kbd>
-  );
+  return <Kbd className="pointer-coarse:hidden">{children}</Kbd>;
 }
 
 function Card({ children }: { children: React.ReactNode }) {

@@ -8,6 +8,7 @@ This portfolio site is built using the following languages and tools:
 - TypeScript
 - Prismic for all content
 - Tailwind CSS 4
+- shadcn/ui components, added with `npx shadcn add <name>` into `components/ui` (so far only Kbd, the keycaps in the drone game)
 - PostHog for analytics
 - GitHub and Discord integrations through the API
 
