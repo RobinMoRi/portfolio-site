@@ -22,5 +22,12 @@ docker compose exec -T -w /etc/caddy caddy caddy reload
 # from the repository too.
 docker compose restart otel-collector
 
+# Volume sizes every 15 minutes, run as root, which reading /var/lib/docker
+# needs (see scripts/volume-metrics.sh). Its output goes to the system log:
+# journalctl -t volume-metrics.
+printf '*/15 * * * * root %s/scripts/volume-metrics.sh 2>&1 | logger -t volume-metrics\n' "$(pwd)" \
+  > /etc/cron.d/portfolio-volume-metrics
+chmod 644 /etc/cron.d/portfolio-volume-metrics
+
 # Remove the images the new ones replaced.
 docker image prune -f
