@@ -24,6 +24,7 @@ import {
   timeAgo,
   visitMeta,
   watchThread,
+  withEdit,
   withMessage,
 } from "@/lib/chatThread";
 
@@ -85,6 +86,10 @@ export default function ChatPanel({ draft }: { draft: string }) {
         setMessages((current) => withMessage(current, message));
         // His reply is here, so he's done typing.
         if (!isFromVisitor(message)) setTypingUntil(0);
+      },
+      onEdit: (message) => {
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withEdit(current, message));
       },
       onTyping: (seconds) => {
         setTypingUntil(Date.now() + seconds * 1000);
@@ -358,6 +363,7 @@ function Conversation({ messages, pending, typing, robinActiveAt, loginId, error
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
                   {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
+                  {item.edited_timestamp && " · edited"}
                   {item.id === lastVisitorId && <Receipt kind={receiptFor(item)} />}
                 </span>
               </li>

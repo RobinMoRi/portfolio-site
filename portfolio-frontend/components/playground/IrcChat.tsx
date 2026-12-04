@@ -24,6 +24,7 @@ import {
   subscribeToThread,
   visitMeta,
   watchThread,
+  withEdit,
   withMessage,
 } from "@/lib/chatThread";
 
@@ -96,6 +97,10 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         setMessages((current) => withMessage(current, message));
         // The visitor's own line is confirmed: drop its pending copy.
         if (isFromVisitor(message)) setPending((current) => current.filter((line) => line.text !== message.content));
+      },
+      onEdit: (message) => {
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withEdit(current, message));
       },
     });
     return stop;
@@ -320,7 +325,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     ...messages.map((message) => ({
       key: `m-${message.id}`,
       time: message.timestamp,
-      node: <Said nick={isFromVisitor(message) ? "you" : "robin"} text={message.content} />,
+      node: <Said nick={isFromVisitor(message) ? "you" : "robin"} text={message.content} edited={Boolean(message.edited_timestamp)} />,
     })),
     ...pending.map((line) => ({
       key: `p-${line.id}`,
@@ -392,12 +397,15 @@ function checkMessage(text: string): string | null {
   return null;
 }
 
-function Said({ nick, text, pending }: { nick: "you" | "robin"; text: string; pending?: boolean }) {
+type SaidProps = { nick: "you" | "robin"; text: string; pending?: boolean; edited?: boolean };
+
+function Said({ nick, text, pending, edited }: SaidProps) {
   return (
     <span className={pending ? "opacity-50" : undefined}>
       <span className="text-white/40">&lt;</span>
       <span className={nick === "robin" ? "font-semibold text-[#8ae234]" : "font-semibold text-accent"}>{nick}</span>
       <span className="text-white/40">&gt;</span> {text}
+      {edited && <span className="text-white/40"> (edited)</span>}
     </span>
   );
 }

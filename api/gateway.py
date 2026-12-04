@@ -1,8 +1,8 @@
 """
 Listens to Discord's Gateway, a websocket that pushes events as they happen,
 so Robin's replies reach the chat right away instead of on its next poll.
-Every new message goes to live.py, which passes it on to the browsers that
-have that conversation open.
+Every new or edited message goes to live.py, which passes it on to the
+browsers that have that conversation open.
 
 The bot needs the Message Content intent, turned on in the Discord Developer
 Portal under Bot → Privileged Gateway Intents; without it, Discord refuses
@@ -131,6 +131,8 @@ def _dispatch(kind: str | None, data: dict[str, Any]) -> None:
         live.set_live(True)
     elif kind == "MESSAGE_CREATE":
         live.publish_message(data)
+    elif kind == "MESSAGE_UPDATE":
+        live.publish_edit(data)
     elif kind == "TYPING_START":
         live.publish_typing(data)
 

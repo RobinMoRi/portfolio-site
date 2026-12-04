@@ -113,6 +113,8 @@ type WatchHandlers = {
   refresh: () => void;
   /** A new message, pushed as soon as it's posted in Discord. */
   onMessage: (message: DiscordMessage) => void;
+  /** A message was edited in Discord; it has the new text. */
+  onEdit?: (message: DiscordMessage) => void;
   /** Robin is typing; show it for this many seconds unless his message comes first. */
   onTyping?: (seconds: number) => void;
 };
@@ -124,7 +126,7 @@ type WatchHandlers = {
  * can't use EventSource), it polls every 5 seconds instead. Returns a
  * function that stops watching.
  */
-export function watchThread(threadId: string, { refresh, onMessage, onTyping }: WatchHandlers): () => void {
+export function watchThread(threadId: string, { refresh, onMessage, onEdit, onTyping }: WatchHandlers): () => void {
   let live = false;
   let timer = 0;
   const poll = () => {
@@ -152,6 +154,7 @@ export function watchThread(threadId: string, { refresh, onMessage, onTyping }: 
   source.addEventListener("status", (event) => setLive(Boolean(JSON.parse((event as MessageEvent).data).live)));
   source.addEventListener("resync", refresh);
   source.addEventListener("message", (event) => onMessage(JSON.parse((event as MessageEvent).data)));
+  source.addEventListener("edit", (event) => onEdit?.(JSON.parse((event as MessageEvent).data)));
   source.addEventListener("typing", (event) => onTyping?.(Number(JSON.parse((event as MessageEvent).data).seconds) || 10));
   // EventSource reconnects by itself; poll quickly until it's back.
   source.addEventListener("error", () => setLive(false));
@@ -160,6 +163,14 @@ export function watchThread(threadId: string, { refresh, onMessage, onTyping }: 
     window.clearInterval(timer);
     source.close();
   };
+}
+
+/**
+ * Puts an edited message in place of the old one. A message that isn't
+ * shown yet is left out: the next load brings it, already edited.
+ */
+export function withEdit(messages: DiscordMessage[], message: DiscordMessage): DiscordMessage[] {
+  return messages.map((existing) => (existing.id === message.id ? message : existing));
 }
 
 /** Adds a pushed message to a conversation, once, in time order. */

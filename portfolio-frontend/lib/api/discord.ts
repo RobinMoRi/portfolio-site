@@ -7,6 +7,8 @@ export type DiscordMessage = {
   id: string;
   content: string;
   timestamp: string;
+  /** When Robin last edited the message in Discord, or null if he never did. */
+  edited_timestamp?: string | null;
   author: { id: string; username: string; bot?: boolean };
 };
 
