@@ -14,6 +14,7 @@ type Events = {
   chat_opened: { via: "button" | "terminal" };
   chat_started: Record<string, never>;
   chat_message_sent: Record<string, never>;
+  game_played: { score: number; delivered: number; hallucinations: number; beat_agent: boolean };
 };
 
 /**

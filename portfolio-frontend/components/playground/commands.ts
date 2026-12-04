@@ -291,14 +291,19 @@ const COMMANDS: Record<string, Command> = {
     },
   },
 
+  play: {
+    description: "play UAV Courier, a drone game",
+    run: (_args, { print, actions }) => {
+      print.accent("Launching the Fire Inspector UAV (KTH, 2017)…");
+      print.muted("Built to survive heat and find its way indoors. Today it delivers packages.");
+      actions.launchDrone();
+    },
+  },
+
   fly: {
     description: "",
     hidden: true,
-    run: (_args, { print, actions }) => {
-      actions.launchDrone();
-      print.accent("Launching the Fire Inspector UAV (KTH, 2017)…");
-      print.muted("Built to survive heat and find its way indoors. This one only survives CSS.");
-    },
+    run: (args, context) => COMMANDS.play.run(args, context),
   },
 
   cruise: {
@@ -571,7 +576,7 @@ function traceId() {
 function printSecrets({ print }: CommandContext) {
   track("easter_egg_found", { egg: "secrets" });
   print.accent("You found the secrets file. Things to try:");
-  print.text("  fly                 launch a drone");
+  print.text("  play                UAV Courier, a drone game");
   print.text("  cruise              cruise control for your cursor");
   print.text("  sudo hire robin     you know what this does");
   print.text("  eval robin          run the test suite");

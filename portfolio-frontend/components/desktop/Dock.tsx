@@ -29,6 +29,8 @@ export default function Dock({ onShowApps }: { onShowApps: () => void }) {
           <button
             key={app}
             type="button"
+            // The drone game delivers packages to these icons.
+            data-dock-app={app}
             onClick={() => launch(app)}
             aria-label={name}
             aria-pressed={focused === app}
