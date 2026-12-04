@@ -6,6 +6,7 @@ serves the CV as a PDF generated from Prismic.
 
 import asyncio
 import json
+import logging
 import os
 import re
 import secrets
@@ -40,8 +41,12 @@ from models import (
     MessageDataResponse,
     ReactionData,
     is_emoji,
+    is_public_message,
 )
+from pydantic import ValidationError
 from site_events import SiteEvent, clean, is_bot
+
+log = logging.getLogger(__name__)
 
 DOCS_USERNAME = os.getenv("DOCS_USERNAME")
 DOCS_PASSWORD = os.getenv("DOCS_PASSWORD")
@@ -281,7 +286,7 @@ def require_message(api: DiscordApi, thread_id: str, message_id: str) -> dict:
         if error.response is not None and error.response.status_code == 404:
             raise not_found
         raise
-    if message.get("embeds") or not message.get("content"):
+    if not is_public_message(message):
         raise not_found
     return message
 
@@ -355,16 +360,25 @@ async def stream_thread_messages(thread_id: str):
 def get_thread_message(thread_id: str) -> list[Message]:
     api = DiscordApi()
     require_chat_thread(api, thread_id)
-    messages = [
-        Message(**message) for message in api.get_thread_messages(thread_id=thread_id)
-    ]
+    messages = []
+    # Meta messages hold the visitor's name, email and phone, for Robin only,
+    # so they're always left out (see is_public_message).
+    for raw in api.get_thread_messages(thread_id=thread_id):
+        if not is_public_message(raw):
+            continue
+        try:
+            messages.append(Message(**raw))
+        except ValidationError as error:
+            # One message Discord shapes differently shouldn't stop the whole
+            # conversation from loading; it's left out and logged instead.
+            # Only which fields were wrong: the message itself is the visitor's text.
+            problems = [(".".join(map(str, item["loc"])), item["type"]) for item in error.errors()]
+            log.warning("Skipped a chat message the API couldn't read: %s", problems)
 
     messages.sort(
         key=lambda x: datetime.strptime(x.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z")
     )
-    # Meta messages hold the visitor's name, email and phone, for Robin only,
-    # so they're always left out.
-    return filter(lambda x: len(x.embeds) == 0 and x.content != "", messages)
+    return messages
 
 
 @github_router.get("/repos", dependencies=[Depends(RateLimiter(times=10, minutes=1))])

@@ -82,26 +82,46 @@ class MessageDataResponse(BaseModel):
     meta: Optional[bool] = False
 
 
+# Discord leaves out fields it has no value for, and the set changes over
+# time. Every field the chat doesn't need is optional with a default, so a
+# missing one can't stop a conversation from loading.
+
+
 class User(BaseModel):
     id: str
     username: str
-    avatar: Optional[str]
-    discriminator: str
-    public_flags: int
-    flags: int
+    avatar: Optional[str] = None
+    discriminator: str = "0"
+    public_flags: int = 0
+    flags: int = 0
     bot: Optional[bool] = False
-    banner: Optional[str]
-    accent_color: Optional[str]
-    global_name: Optional[str]
-    avatar_decoration_data: Optional[dict]
-    banner_color: Optional[str]
-    clan: Optional[str]
+    banner: Optional[str] = None
+    accent_color: Optional[str] = None
+    global_name: Optional[str] = None
+    avatar_decoration_data: Optional[dict] = None
+    banner_color: Optional[str] = None
+    clan: Optional[str] = None
 
 
 class Embed(BaseModel):
-    type: str
-    title: Optional[str]
-    content_scan_version: Optional[int]
+    # Discord's own link previews are "article", "link", "image" and so on.
+    # Only bots post "rich" embeds, and the API's meta message is one.
+    type: str = "rich"
+    title: Optional[str] = None
+    content_scan_version: Optional[int] = None
+
+
+def is_public_message(message: dict[str, Any]) -> bool:
+    """
+    Whether the chat may show a Discord message. Meta messages carry the
+    visitor's name, email and browser details for Robin, and the API posts
+    them with a "rich" embed; they never reach the browser. Messages with no
+    text, such as Discord's own thread notices, are left out too. A link
+    preview (an embed Discord adds itself) doesn't hide a message.
+    """
+    if not message.get("content"):
+        return False
+    return not any((embed or {}).get("type", "rich") == "rich" for embed in message.get("embeds") or [])
 
 
 class Reaction(BaseModel):
