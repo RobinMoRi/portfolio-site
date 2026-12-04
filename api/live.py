@@ -25,6 +25,8 @@ import json
 from collections.abc import AsyncIterator
 from typing import Any
 
+from models import is_public_message
+
 # Comments every so often keep idle connections open through Cloudflare,
 # which closes them after 100 seconds without data.
 KEEPALIVE_SECONDS = 25
@@ -61,7 +63,7 @@ def publish_message(message: dict[str, Any]) -> None:
         return
     # Meta messages carry the visitor's name, email and browser details for
     # Robin; like GET /thread/messages, never send them to the browser.
-    if message.get("embeds") or not message.get("content"):
+    if not is_public_message(message):
         return
     payload = public_message(message)
     for queue in queues:
@@ -78,7 +80,7 @@ def publish_edit(message: dict[str, Any]) -> None:
     if not message.get("edited_timestamp"):
         return
     # Same rule as new messages: meta messages never reach the browser.
-    if message.get("embeds") or not message.get("content"):
+    if not is_public_message(message):
         return
     payload = public_message(message)
     for queue in queues:
