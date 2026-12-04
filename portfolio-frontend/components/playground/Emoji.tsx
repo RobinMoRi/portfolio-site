@@ -55,7 +55,7 @@ export function EmojiPicker({ current, onPick, onClose }: PickerProps) {
           onClose();
         }
       }}
-      className="mt-1 w-full max-w-[19rem] rounded-xl border border-line bg-card p-2 shadow-lg"
+      className="w-[19rem] max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-card p-2 shadow-xl"
     >
       <input
         value={query}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { reportError, track } from "@/lib/analytics";
 import {
@@ -498,6 +499,10 @@ type ChatMessageProps = {
   onReact: (messageId: string, emoji: string) => void;
 };
 
+/** The picker's size, in pixels, for placing it: 19rem wide, about this tall. */
+const PICKER_WIDTH = 304;
+const PICKER_HEIGHT = 310;
+
 /** How long a finger has to stay on a message to open its menu. */
 const LONG_PRESS_MS = 450;
 
@@ -511,22 +516,49 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   // Opened by a long press; on hover the menu shows by CSS alone.
   const [menuOpen, setMenuOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Where the picker floats, in viewport pixels, while it's open.
+  const [pickerAt, setPickerAt] = useState<{ top: number; left: number } | null>(null);
+  const pickerOpen = pickerAt !== null;
+  const moreButton = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLLIElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
   const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null);
   const reactions = item.reactions ?? [];
   const mine = reactions.find((reaction) => reaction.visitor)?.emoji ?? "";
 
-  // A tap anywhere else closes the menu and the picker.
+  // A click or tap anywhere but the menu and the picker closes them, and so
+  // does Esc, wherever the focus is.
   useEffect(() => {
     if (!menuOpen && !pickerOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      if (wrapper.current?.contains(event.target as Node)) return;
+    function close() {
       setMenuOpen(false);
-      setPickerOpen(false);
+      setPickerAt(null);
+      // The menu also shows while one of its buttons has focus.
+      if (wrapper.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (toolbar.current?.contains(target) || picker.current?.contains(target)) return;
+      close();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
+    }
+    // The picker floats in place, so it closes when the chat scrolls under it.
+    function onScroll(event: Event) {
+      if (!picker.current?.contains(event.target as Node)) close();
     }
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
   }, [menuOpen, pickerOpen]);
 
   function startPress(event: React.PointerEvent) {
@@ -549,10 +581,26 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
     press.current = null;
   }
 
+  /** Opens the picker as a popover by the "…" button: below it if it fits, else above. */
+  function togglePicker() {
+    setMenuOpen(false);
+    const anchor = moreButton.current?.getBoundingClientRect();
+    if (pickerOpen || !anchor) return setPickerAt(null);
+    const width = Math.min(PICKER_WIDTH, window.innerWidth - 16);
+    // Inside the chat's width when it fits there, else inside the screen.
+    const chat = wrapper.current?.closest("ol")?.getBoundingClientRect();
+    const [min, max] =
+      chat && chat.width >= width ? [chat.left, chat.right - width] : [8, window.innerWidth - width - 8];
+    const left = Math.min(Math.max(fromVisitor ? anchor.right - width : anchor.left, min), max);
+    const below = anchor.bottom + 6;
+    const top = below + PICKER_HEIGHT <= window.innerHeight - 8 ? below : Math.max(8, anchor.top - 6 - PICKER_HEIGHT);
+    setPickerAt({ top, left });
+  }
+
   // Picking the current reaction again takes it away.
   function choose(emoji: string) {
     setMenuOpen(false);
-    setPickerOpen(false);
+    setPickerAt(null);
     // The menu also shows while one of its buttons has focus; let it go.
     if (wrapper.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     onReact(item.id, emoji === mine ? "" : emoji);
@@ -593,6 +641,7 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
           </span>
 
           <div
+            ref={toolbar}
             role="toolbar"
             aria-label="Message actions"
             className={`absolute bottom-full z-10 -mb-1.5 flex items-center gap-0.5 rounded-full border border-line bg-card px-1 py-0.5 shadow-lg transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 ${
@@ -615,11 +664,9 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
               </button>
             ))}
             <button
+              ref={moreButton}
               type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setPickerOpen(!pickerOpen);
-              }}
+              onClick={togglePicker}
               aria-label="More reactions"
               aria-expanded={pickerOpen}
               className="rounded-full px-1.5 text-base leading-6 text-muted hover:bg-white/10 hover:text-fg"
@@ -633,7 +680,7 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
-                    setPickerOpen(false);
+                    setPickerAt(null);
                     setEditing(true);
                   }}
                   aria-label="Edit message"
@@ -648,7 +695,14 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
         </div>
       )}
 
-      {pickerOpen && <EmojiPicker current={mine} onPick={choose} onClose={() => setPickerOpen(false)} />}
+      {/* In the page's body, so it floats over the chat instead of pushing messages down. */}
+      {pickerAt &&
+        createPortal(
+          <div ref={picker} className="fixed z-[60]" style={{ top: pickerAt.top, left: pickerAt.left }}>
+            <EmojiPicker current={mine} onPick={choose} onClose={() => setPickerAt(null)} />
+          </div>,
+          document.body,
+        )}
 
       {reactions.length > 0 && (
         <span className="mt-1 flex flex-wrap gap-1 text-sm">
