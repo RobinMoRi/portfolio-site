@@ -128,6 +128,7 @@ export default function DroneGame({ onExit }: { onExit: () => void }) {
 
   function onPointer(event: React.PointerEvent) {
     if (screen !== "playing") return;
+    if ((event.target as HTMLElement).closest("button")) return;
     if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
     if (event.buttons === 0 && event.type !== "pointerdown") return;
     input.current.pointer = { x: event.clientX, y: event.clientY };
@@ -153,6 +154,16 @@ export default function DroneGame({ onExit }: { onExit: () => void }) {
       className="fixed inset-0 z-[55] touch-none overflow-hidden outline-none select-none"
     >
       {screen === "playing" && view && <Field state={view.state} world={view.world} best={best} />}
+      {screen === "playing" && (
+        <button
+          type="button"
+          onClick={onExit}
+          aria-label="Quit the game"
+          className="absolute top-11 left-3 z-10 flex items-center gap-1.5 rounded-full bg-[#1e1e1e]/90 px-3 py-1.5 text-xs font-bold text-white shadow-lg hover:bg-[#2a2a2a]"
+        >
+          ✕ <span className="pointer-coarse:hidden">Quit</span> <Key>{KEYS.escape}</Key>
+        </button>
+      )}
 
       {screen === "intro" && (
         <Card>
@@ -166,12 +177,27 @@ export default function DroneGame({ onExit }: { onExit: () => void }) {
               💬 Dodge the pop-ups. {LIVES} lives, {ROUND_SECONDS} seconds.
             </li>
           </ul>
-          <p className="mt-4 font-mono text-xs text-white/50">
-            Arrows or WASD to fly · Space to boost · Esc to quit · On a phone, drag
+          <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-white/60 pointer-coarse:hidden">
+            <span>
+              <Key>←↑↓→</Key> or <Key>WASD</Key> fly
+            </span>
+            <span>
+              <Key>{KEYS.space}</Key> boost
+            </span>
+            <span>
+              <Key>{KEYS.escape}</Key> quit
+            </span>
+          </p>
+          <p className="mt-4 hidden text-xs text-white/60 pointer-coarse:block">
+            Drag your finger to fly. Tap ✕ to quit.
           </p>
           <div className="mt-5 flex gap-2">
-            <PrimaryButton onClick={start}>Start (Enter)</PrimaryButton>
-            <SecondaryButton onClick={onExit}>Quit</SecondaryButton>
+            <PrimaryButton onClick={start}>
+              Start <Key>{KEYS.enter}</Key>
+            </PrimaryButton>
+            <SecondaryButton onClick={onExit}>
+              Quit <Key>{KEYS.escape}</Key>
+            </SecondaryButton>
           </div>
         </Card>
       )}
@@ -190,7 +216,7 @@ function Field({ state, world, best }: { state: GameState; world: World; best: n
   return (
     <>
       {/* Score, time and lives */}
-      <div className="pointer-events-none absolute top-11 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#1e1e1e]/90 px-4 py-1.5 font-mono text-xs whitespace-nowrap text-white shadow-lg sm:text-sm">
+      <div className="pointer-events-none absolute top-11 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#1e1e1e]/90 px-4 py-1.5 font-mono text-xs whitespace-nowrap text-white shadow-lg sm:text-sm">
         <span className={state.timeLeft < 10 ? "text-[#ff7b63]" : ""}>⏱ {Math.ceil(state.timeLeft)}s</span>
         <span aria-label={`${state.lives} lives`}>
           {"♥".repeat(state.lives)}
@@ -202,7 +228,7 @@ function Field({ state, world, best }: { state: GameState; world: World; best: n
       </div>
 
       {/* The order */}
-      <div className="pointer-events-none absolute top-[84px] left-1/2 w-[min(92vw,440px)] -translate-x-1/2 rounded-2xl bg-[#2a2a2a]/95 px-4 py-3 text-white shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+      <div className="pointer-events-none absolute top-[84px] left-1/2 z-10 w-[min(92vw,440px)] -translate-x-1/2 rounded-2xl bg-[#2a2a2a]/95 px-4 py-3 text-white shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
         <p className="font-mono text-[11px] tracking-wide text-white/50 uppercase">
           Order #{state.order.id} · dispatcher
         </p>
@@ -219,7 +245,7 @@ function Field({ state, world, best }: { state: GameState; world: World; best: n
       </div>
 
       {/* agent-v1's trace */}
-      <div className="pointer-events-none absolute top-11 right-3 hidden w-72 rounded-xl bg-black/70 p-3 font-mono text-[11px] leading-relaxed shadow-lg md:block">
+      <div className="pointer-events-none absolute top-11 right-3 z-10 hidden w-72 rounded-xl bg-black/70 p-3 font-mono text-[11px] leading-relaxed shadow-lg md:block">
         <p className="mb-1 text-white/50">agent-v1 · trace</p>
         {state.trace.map((line) => (
           <p key={line.id} className="truncate">
@@ -265,7 +291,14 @@ function Field({ state, world, best }: { state: GameState; world: World; best: n
       {hoverRect && state.hover && <DropRing rect={hoverRect} progress={state.hover.seconds / DROP_SECONDS} />}
 
       <PackageBox x={state.pkg.x} y={state.pkg.y} waiting={state.pkg.carriedBy === null} />
-      <GameDrone x={state.agent.x} y={state.agent.y} vx={state.agent.vx} colour="#c061cb" label="agent-v1" dim={state.agent.stunned > 0} />
+      <GameDrone
+        x={state.agent.x}
+        y={state.agent.y}
+        vx={state.agent.vx}
+        colour="#c061cb"
+        label="agent-v1"
+        dim={state.agent.stunned > 0}
+      />
       <GameDrone
         x={state.player.x}
         y={state.player.y}
@@ -329,9 +362,18 @@ function GameDrone(props: { x: number; y: number; vx: number; colour: string; la
 
 function PackageBox({ x, y, waiting }: { x: number; y: number; waiting: boolean }) {
   return (
-    <div className="pointer-events-none absolute top-0 left-0" style={{ transform: `translate(${x - 18}px, ${y - 18}px)` }}>
+    <div
+      className="pointer-events-none absolute top-0 left-0"
+      style={{ transform: `translate(${x - 18}px, ${y - 18}px)` }}
+    >
       {waiting && <span className="package-pulse absolute -inset-3 rounded-full border-2 border-[#f6d32d]" />}
-      <svg width="36" height="36" viewBox="0 0 26 26" aria-hidden="true" className="relative drop-shadow-[0_0_8px_rgb(246_211_45/0.6)]">
+      <svg
+        width="36"
+        height="36"
+        viewBox="0 0 26 26"
+        aria-hidden="true"
+        className="relative drop-shadow-[0_0_8px_rgb(246_211_45/0.6)]"
+      >
         <rect x="2" y="5" width="22" height="18" rx="3" fill="#e5a50a" />
         <rect x="2" y="5" width="22" height="6" rx="2" fill="#f6d32d" />
         <rect x="11" y="5" width="4" height="18" fill="#986a44" opacity="0.6" />
@@ -404,14 +446,35 @@ function EvalReport(props: { result: Report; best: number; onAgain: () => void; 
         Collisions with pop-ups: {result.collisions} · Your best: {props.best}
       </p>
       <div className="mt-5 flex gap-2">
-        <PrimaryButton onClick={props.onAgain}>Play again (Enter)</PrimaryButton>
-        <SecondaryButton onClick={props.onQuit}>Quit (Esc)</SecondaryButton>
+        <PrimaryButton onClick={props.onAgain}>
+          Play again <Key>{KEYS.enter}</Key>
+        </PrimaryButton>
+        <SecondaryButton onClick={props.onQuit}>
+          Quit <Key>{KEYS.escape}</Key>
+        </SecondaryButton>
       </div>
     </Card>
   );
 }
 
 // ── Small parts ────────────────────────────────────────────────────────
+
+/** Key names as they're printed on the visitor's keyboard: symbols on a Mac, words elsewhere. */
+const KEYS = isMac() ? { enter: "⏎", escape: "⎋", space: "␣" } : { enter: "Enter", escape: "Esc", space: "Space" };
+
+function isMac() {
+  if (typeof navigator === "undefined") return false;
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+}
+
+/** A key on the keyboard. Hidden on touch screens, which have none. */
+function Key({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-md border border-white/30 bg-white/10 px-1.5 font-sans text-[14px] leading-tight font-bold text-current shadow-[0_1px_0_rgb(255_255_255/0.2)] pointer-coarse:hidden">
+      {children}
+    </kbd>
+  );
+}
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
@@ -428,7 +491,7 @@ function PrimaryButton({ onClick, children }: { onClick: () => void; children: R
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white transition-[filter] hover:brightness-110"
+      className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white transition-[filter] hover:brightness-110"
     >
       {children}
     </button>
@@ -440,7 +503,7 @@ function SecondaryButton({ onClick, children }: { onClick: () => void; children:
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg bg-white/10 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-white/15"
+      className="flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-white/15"
     >
       {children}
     </button>

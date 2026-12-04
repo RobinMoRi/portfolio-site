@@ -15,7 +15,7 @@ import { ORDERS, POPUPS } from "./script";
 
 // ── Tuning ─────────────────────────────────────────────────────────────
 
-export const ROUND_SECONDS = 60;
+export const ROUND_SECONDS = 90;
 export const LIVES = 3;
 
 const PLAYER_ACCELERATION = 2600;
