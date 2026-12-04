@@ -33,13 +33,13 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 from github import GithubApi, keep_cache_warm
 from models import (
-    REACTIONS,
     EditMessageData,
     InitThreadData,
     InitThreadResponse,
     Message,
     MessageDataResponse,
     ReactionData,
+    is_emoji,
 )
 from site_events import SiteEvent, clean, is_bot
 
@@ -306,19 +306,27 @@ def edit_thread_message(data: EditMessageData) -> Message:
 @thread_router.post("/react", dependencies=[Depends(RateLimiter(times=30, minutes=1))])
 def react_to_message(data: ReactionData) -> Message:
     """
-    Sets the visitor's reaction to a message: one emoji from REACTIONS, which
-    replaces any earlier one, or "" to take it away.
+    Sets the visitor's reaction to a message: one emoji, which replaces any
+    earlier one, or "" to take it away.
     """
-    if data.emoji and data.emoji not in REACTIONS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown reaction")
+    unknown = HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Not an emoji Discord knows")
+    if data.emoji and not is_emoji(data.emoji):
+        raise unknown
     api = DiscordApi()
     message = require_message(api, data.thread_id, data.message_id)
     current = [r["emoji"]["name"] for r in message.get("reactions") or [] if r.get("me") and not r["emoji"].get("id")]
+    if data.emoji and data.emoji not in current:
+        try:
+            api.add_reaction(data.thread_id, data.message_id, data.emoji)
+        except requests.HTTPError as error:
+            # Discord answers 400 for emoji it doesn't have yet.
+            if error.response is not None and error.response.status_code == 400:
+                raise unknown
+            raise
+    # Removed after adding, so an emoji Discord refuses leaves the old reaction.
     for emoji in current:
         if emoji != data.emoji:
             api.remove_reaction(data.thread_id, data.message_id, emoji)
-    if data.emoji and data.emoji not in current:
-        api.add_reaction(data.thread_id, data.message_id, data.emoji)
     analytics.track("chat_reaction_set", {"emoji": data.emoji or "none"})
     return Message(**api.get_message(data.thread_id, data.message_id))
 

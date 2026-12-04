@@ -8,7 +8,6 @@ import {
   getLoginId,
   getMessages,
   loginToThread,
-  REACTIONS,
   sendMessage,
   setReaction,
   startThread,
@@ -31,12 +30,14 @@ import {
   withEdit,
   withMessage,
 } from "@/lib/chatThread";
+import { emojify, findEmoji } from "@/lib/emoji";
+import { useShortcodes } from "@/lib/emoji/useShortcodes";
 
 import { keepFocusUnlessSelecting } from "./focus";
 
 const CHANNEL = "#robin";
 
-// Words for /react, since emoji are hard to type in a terminal.
+// Words for /react, besides any emoji or :shortcode:.
 const REACTION_WORDS: Record<string, string> = {
   like: "👍",
   love: "❤️",
@@ -80,7 +81,9 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(0);
+  // Tab completes a :shortcode: being typed, and a finished one turns into its emoji.
   const inputRef = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(inputRef, setInput);
   const logRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
@@ -261,7 +264,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     if (text.startsWith("/")) return runSlash(text);
 
     setBusy(true);
-    await say(text);
+    await say(emojify(text));
     setBusy(false);
   }
 
@@ -272,7 +275,8 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         note("/login <id>   continue a conversation from another device");
         note("/id           show your login ID");
         note("/edit <text>  change your last message");
-        note("/react <like|love|haha|wow|sad|thanks>  react to Robin's last message; /react off removes it");
+        note("/react <emoji>  react to Robin's last message: /react :fire:, /react love; /react off removes it");
+        note("Type :heart: or :+1: for emoji; Tab completes a name you've started, like :hea");
         note("/logout       leave the conversation on this device");
         note("/clear        clear the screen");
         note("/quit         back to the shell (or press Ctrl+C or Esc)");
@@ -304,7 +308,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       case "edit": {
         const current = readThreadId();
         const last = messages.findLast(isFromVisitor);
-        const newText = text.replace(/^\/\S+\s*/, "").trim();
+        const newText = emojify(text.replace(/^\/\S+\s*/, "")).trim();
         if (!current || !last) return note("You haven't sent anything to edit yet.");
         if (!newText) return note("Usage: /edit <new text>. It replaces your last message.");
         if (newText.length > MESSAGE_MAX) return note(`Please keep it under ${MESSAGE_MAX} characters.`, { tone: "error" });
@@ -323,9 +327,11 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         const current = readThreadId();
         const last = messages.findLast((message) => !isFromVisitor(message));
         const word = (args[0] ?? "").toLowerCase();
-        const emoji = word === "off" || word === "none" ? "" : (REACTION_WORDS[word] ?? (REACTIONS.includes(args[0]) ? args[0] : undefined));
+        const emoji = word === "off" || word === "none" ? "" : (REACTION_WORDS[word] ?? findEmoji(args[0] ?? ""));
         if (!current || !last) return note("Robin hasn't replied yet, so there's nothing to react to.");
-        if (emoji === undefined) return note("Usage: /react like, love, haha, wow, sad or thanks. /react off removes it.");
+        if (emoji === null) {
+          return note("Usage: /react with an emoji or a name like :fire:, or like, love, haha, wow, sad, thanks. /react off removes it.");
+        }
         setBusy(true);
         try {
           const updated = await setReaction(current, last.id, emoji);
@@ -353,6 +359,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (shortcodes.onKeyDown(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       if (!busy) void submit();
@@ -429,12 +436,33 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         {busy && <span className="text-white/70">[sending…]</span>}
       </div>
 
+      {shortcodes.suggestions.length > 0 && (
+        <div role="listbox" aria-label="Emoji" className="flex shrink-0 flex-wrap gap-x-3 px-3 pt-1 text-white/60">
+          {shortcodes.suggestions.map((item, index) => (
+            <span
+              key={item.emoji}
+              role="option"
+              aria-selected={index === shortcodes.active}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => shortcodes.pick(item.emoji)}
+              className={`cursor-pointer ${index === shortcodes.active ? "bg-white/15 text-white" : ""}`}
+            >
+              {item.emoji} :{item.code}:
+            </span>
+          ))}
+          <span className="text-white/40">Tab to pick</span>
+        </div>
+      )}
+
       <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
         <span className="shrink-0 font-semibold text-[#8ae234]">{promptLabel}</span>
         <input
           ref={inputRef}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            shortcodes.onChange();
+          }}
           onKeyDown={onKeyDown}
           aria-label={signup ? `Your ${signup.step}` : "Message to Robin"}
           maxLength={signup ? 120 : MESSAGE_MAX + 50}

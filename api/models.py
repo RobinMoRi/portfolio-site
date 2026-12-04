@@ -2,9 +2,12 @@ from typing import Any, Optional, List
 from pydantic import BaseModel, field_validator
 from datetime import datetime
 
-# The reactions a visitor can pick, one per message. A fixed set, so the API
-# never has to tell an emoji from any other text.
-REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+import emoji as emoji_lib
+
+
+def is_emoji(value: str) -> bool:
+    """Whether the text is exactly one emoji, such as ❤️, 👍🏽 or 🏳️‍🌈."""
+    return emoji_lib.is_emoji(value)
 
 
 class ThreadMetadata(BaseModel):
@@ -69,7 +72,7 @@ class EditMessageData(BaseModel):
 class ReactionData(BaseModel):
     thread_id: str
     message_id: str
-    # One of REACTIONS, or "" to take the visitor's reaction away.
+    # One emoji, or "" to take the visitor's reaction away.
     emoji: str
 
 

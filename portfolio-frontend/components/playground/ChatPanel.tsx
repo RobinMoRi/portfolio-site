@@ -8,7 +8,6 @@ import {
   getLoginId,
   getMessages,
   loginToThread,
-  REACTIONS,
   sendMessage,
   setReaction,
   startThread,
@@ -30,6 +29,10 @@ import {
   withEdit,
   withMessage,
 } from "@/lib/chatThread";
+import { emojify, QUICK_REACTIONS } from "@/lib/emoji";
+import { useShortcodes } from "@/lib/emoji/useShortcodes";
+
+import { EmojiPicker, EmojiSuggestions, PencilIcon } from "./Emoji";
 
 const LOAD_ERROR = "Couldn't load the conversation. Try again in a moment.";
 
@@ -248,6 +251,9 @@ type StartProps = {
 
 function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
   const [mode, setMode] = useState<"new" | "login">("new");
+  // The form's fields aren't controlled, so the hook edits the field itself.
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const shortcodes = useShortcodes(messageRef);
 
   return (
     <div>
@@ -269,7 +275,7 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
             onStart({
               name: String(form.get("name")).trim(),
               email: String(form.get("email")).trim(),
-              message: String(form.get("message")).trim(),
+              message: emojify(String(form.get("message"))).trim(),
             });
           }}
         >
@@ -279,8 +285,13 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
           <Field label="Email" hint="So Robin can reply if you leave the page.">
             <input name="email" type="email" required autoComplete="email" className={inputClass} />
           </Field>
-          <Field label="Message">
-            <textarea
+          <Field label="Message" hint="Type :heart: or :+1: for emoji.">
+            <span className="relative flex">
+              <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
+              <textarea
+              ref={messageRef}
+              onChange={shortcodes.onChange}
+              onKeyDown={(event) => void shortcodes.onKeyDown(event)}
               name="message"
               required
               minLength={MESSAGE_MIN}
@@ -289,6 +300,7 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
               defaultValue={draft}
               className={`${inputClass} resize-none`}
             />
+            </span>
           </Field>
           <ErrorMessage error={error} />
           <SubmitButton loading={loading}>Send</SubmitButton>
@@ -345,6 +357,8 @@ type ConversationProps = {
 function Conversation(props: ConversationProps) {
   const { messages, pending, typing, robinActiveAt, loginId, error, onSend, onEdit, onReact, onLeave } = props;
   const [message, setMessage] = useState("");
+  const messageRef = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(messageRef, setMessage);
   const [copied, setCopied] = useState(false);
   const list = useRef<HTMLDivElement>(null);
 
@@ -384,7 +398,7 @@ function Conversation(props: ConversationProps) {
           </div>
         )}
 
-        <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
+        <ol className="@container flex flex-1 flex-col gap-3" aria-label="Messages">
           {messages.map((item) => (
             <ChatMessage
               key={item.id}
@@ -424,21 +438,28 @@ function Conversation(props: ConversationProps) {
       <div className="flex flex-col gap-2 border-t border-line px-5 py-3">
         <ErrorMessage error={error} />
         <form
-          className="flex gap-2"
+          className="relative flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!message.trim()) return;
-            onSend(message.trim());
+            const text = emojify(message).trim();
+            if (!text) return;
+            onSend(text);
             setMessage("");
           }}
         >
+          <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
           <label className="sr-only" htmlFor="chat-message">
             Message
           </label>
           <input
             id="chat-message"
+            ref={messageRef}
             value={message}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              shortcodes.onChange();
+            }}
+            onKeyDown={(event) => void shortcodes.onKeyDown(event)}
             maxLength={MESSAGE_MAX}
             placeholder="Write a message"
             className={`${inputClass} flex-1`}
@@ -477,80 +498,172 @@ type ChatMessageProps = {
   onReact: (messageId: string, emoji: string) => void;
 };
 
+/** How long a finger has to stay on a message to open its menu. */
+const LONG_PRESS_MS = 450;
+
 /**
- * One message with its reactions. Every message can get one reaction from the
- * visitor; their own messages can also be edited.
+ * One message with its reactions. Hovering it, or a long press on a phone,
+ * shows a menu: a few reactions, "…" for every emoji, and on the visitor's
+ * own messages a pencil to edit. The visitor gets one reaction per message.
  */
 function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
   const fromVisitor = isFromVisitor(item);
   const [editing, setEditing] = useState(false);
-  const [picking, setPicking] = useState(false);
+  // Opened by a long press; on hover the menu shows by CSS alone.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const wrapper = useRef<HTMLLIElement>(null);
+  const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null);
   const reactions = item.reactions ?? [];
   const mine = reactions.find((reaction) => reaction.visitor)?.emoji ?? "";
 
-  async function save(content: string) {
-    const text = content.trim();
-    if (!text || text === item.content) return setEditing(false);
-    setEditing(false);
-    // On failure the message goes back to its old text and the error shows below.
-    await onEdit(item.id, text);
+  // A tap anywhere else closes the menu and the picker.
+  useEffect(() => {
+    if (!menuOpen && !pickerOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (wrapper.current?.contains(event.target as Node)) return;
+      setMenuOpen(false);
+      setPickerOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen, pickerOpen]);
+
+  function startPress(event: React.PointerEvent) {
+    if (event.pointerType !== "touch" || editing) return;
+    const timer = window.setTimeout(() => {
+      if (press.current) press.current.opened = true;
+      setMenuOpen(true);
+      navigator.vibrate?.(10);
+    }, LONG_PRESS_MS);
+    press.current = { timer, x: event.clientX, y: event.clientY, opened: false };
+  }
+
+  function movePress(event: React.PointerEvent) {
+    // Scrolling isn't a long press.
+    if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) endPress();
+  }
+
+  function endPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
   }
 
   // Picking the current reaction again takes it away.
   function choose(emoji: string) {
-    setPicking(false);
+    setMenuOpen(false);
+    setPickerOpen(false);
+    // The menu also shows while one of its buttons has focus; let it go.
+    if (wrapper.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     onReact(item.id, emoji === mine ? "" : emoji);
   }
 
+  async function save(content: string) {
+    const text = emojify(content).trim();
+    setEditing(false);
+    if (!text || text === item.content) return;
+    // On failure the message goes back to its old text and the error shows below.
+    await onEdit(item.id, text);
+  }
+
+  const showMenu = menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none";
+
   return (
-    <li className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
+    <li ref={wrapper} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
       {editing ? (
         <EditForm initial={item.content} onSave={(text) => void save(text)} onCancel={() => setEditing(false)} />
       ) : (
-        <span
-          className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-            fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
-          }`}
+        <div
+          className="group relative max-w-[85%]"
+          onPointerDown={startPress}
+          onPointerMove={movePress}
+          onPointerUp={endPress}
+          onPointerCancel={endPress}
+          // A long press would otherwise open the browser's own menu.
+          onContextMenu={(event) => {
+            if (press.current?.opened || menuOpen) event.preventDefault();
+          }}
         >
-          {item.content}
-        </span>
+          <span
+            className={`block rounded-2xl px-3.5 py-2 text-sm leading-relaxed [-webkit-touch-callout:none] pointer-coarse:select-none ${
+              fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
+            }`}
+          >
+            {item.content}
+          </span>
+
+          <div
+            role="toolbar"
+            aria-label="Message actions"
+            className={`absolute bottom-full z-10 -mb-1.5 flex items-center gap-0.5 rounded-full border border-line bg-card px-1 py-0.5 shadow-lg transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 ${
+              fromVisitor ? "right-0" : "left-0"
+            } ${showMenu}`}
+          >
+            {QUICK_REACTIONS.map((emoji, index) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => choose(emoji)}
+                aria-label={emoji === mine ? `Remove your ${emoji} reaction` : `React with ${emoji}`}
+                aria-pressed={emoji === mine}
+                // Narrow windows show the first three; the rest are behind "…".
+                className={`rounded-full px-1 text-base leading-6 hover:bg-white/10 ${emoji === mine ? "bg-white/15" : ""} ${
+                  index >= 3 ? "hidden @sm:inline-block" : ""
+                }`}
+              >
+                {emoji}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setPickerOpen(!pickerOpen);
+              }}
+              aria-label="More reactions"
+              aria-expanded={pickerOpen}
+              className="rounded-full px-1.5 text-base leading-6 text-muted hover:bg-white/10 hover:text-fg"
+            >
+              …
+            </button>
+            {fromVisitor && (
+              <>
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setPickerOpen(false);
+                    setEditing(true);
+                  }}
+                  aria-label="Edit message"
+                  title="Edit"
+                  className="rounded-full p-1.5 text-muted hover:bg-white/10 hover:text-fg"
+                >
+                  <PencilIcon className="size-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
+
+      {pickerOpen && <EmojiPicker current={mine} onPick={choose} onClose={() => setPickerOpen(false)} />}
 
       {reactions.length > 0 && (
-        <span className="mt-1 flex gap-1 text-sm">
-          {reactions.map((reaction) =>
-            reaction.visitor ? (
-              <button
-                key={reaction.emoji}
-                type="button"
-                onClick={() => choose(reaction.emoji)}
-                aria-label={`Remove your ${reaction.emoji} reaction`}
-                className="rounded-full bg-card px-1.5 ring-1 ring-accent"
-              >
-                {reaction.emoji}
-                {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
-              </button>
-            ) : (
-              <span key={reaction.emoji} className="rounded-full bg-card px-1.5" title="Robin reacted">
-                {reaction.emoji}
-                {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
-              </span>
-            ),
-          )}
-        </span>
-      )}
-
-      {picking && (
-        <span role="group" aria-label="Pick a reaction" className="mt-1 flex gap-0.5 rounded-full bg-card px-1.5 py-0.5">
-          {REACTIONS.map((emoji) => (
+        <span className="mt-1 flex flex-wrap gap-1 text-sm">
+          {reactions.map((reaction) => (
             <button
-              key={emoji}
+              key={reaction.emoji}
               type="button"
-              aria-pressed={emoji === mine}
-              onClick={() => choose(emoji)}
-              className={`rounded-full px-1 text-base hover:bg-line ${emoji === mine ? "bg-line" : ""}`}
+              // Your own reaction: tap to take it away. Robin's: tap to react with the same.
+              onClick={() => choose(reaction.emoji)}
+              aria-label={reaction.visitor ? `Remove your ${reaction.emoji} reaction` : `React with ${reaction.emoji} too`}
+              title={reaction.visitor ? (reaction.count > 1 ? "You and Robin" : "You") : "Robin"}
+              className={`rounded-full bg-card px-1.5 hover:bg-white/10 ${reaction.visitor ? "ring-1 ring-accent" : ""}`}
             >
-              {emoji}
+              {reaction.emoji}
+              {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
             </button>
           ))}
         </span>
@@ -559,29 +672,6 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
       <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
         {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
         {item.edited_timestamp && " · edited"}
-        {!editing && (
-          <>
-            <span aria-hidden="true">·</span>
-            <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)} className="hover:text-accent">
-              React
-            </button>
-            {fromVisitor && (
-              <>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPicking(false);
-                    setEditing(true);
-                  }}
-                  className="hover:text-accent"
-                >
-                  Edit
-                </button>
-              </>
-            )}
-          </>
-        )}
         {receipt && <Receipt kind={receipt} />}
       </span>
     </li>
@@ -590,19 +680,27 @@ function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
 
 function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
   const [text, setText] = useState(initial);
+  const field = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(field, setText);
 
   return (
     <form
-      className="flex w-full max-w-[85%] flex-col items-end gap-1.5"
+      className="relative flex w-full max-w-[85%] flex-col items-end gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         onSave(text);
       }}
     >
+      <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
       <input
+        ref={field}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          shortcodes.onChange();
+        }}
         onKeyDown={(event) => {
+          if (shortcodes.onKeyDown(event)) return;
           if (event.key === "Escape") onCancel();
         }}
         maxLength={MESSAGE_MAX}

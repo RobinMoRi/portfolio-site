@@ -6,9 +6,6 @@ import { fetchJson, paths } from "./api";
 /** A reaction to a message. `visitor` is true for the visitor's own; the rest are Robin's. */
 export type Reaction = { emoji: string; count: number; visitor: boolean };
 
-/** The reactions a visitor can pick, one per message. The API accepts only these (REACTIONS in api/models.py). */
-export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
-
 export type DiscordMessage = {
   id: string;
   content: string;
