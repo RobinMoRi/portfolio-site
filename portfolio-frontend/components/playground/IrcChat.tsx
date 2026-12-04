@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { reportError, track } from "@/lib/analytics";
 import {
+  editMessage,
   getLoginId,
   getMessages,
   loginToThread,
   sendMessage,
+  setReaction,
   startThread,
   type DiscordMessage,
+  type Reaction,
 } from "@/lib/api/discord";
 import {
   EMAIL_PATTERN,
@@ -24,12 +27,25 @@ import {
   subscribeToThread,
   visitMeta,
   watchThread,
+  withEdit,
   withMessage,
 } from "@/lib/chatThread";
+import { emojify, findEmoji } from "@/lib/emoji";
+import { useShortcodes } from "@/lib/emoji/useShortcodes";
 
 import { keepFocusUnlessSelecting } from "./focus";
 
 const CHANNEL = "#robin";
+
+// Words for /react, besides any emoji or :shortcode:.
+const REACTION_WORDS: Record<string, string> = {
+  like: "👍",
+  love: "❤️",
+  haha: "😂",
+  wow: "😮",
+  sad: "😢",
+  thanks: "🙏",
+};
 
 /** What the chat should do as soon as it opens. */
 export type ChatStart = { send?: string; login?: string };
@@ -65,7 +81,9 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(0);
+  // Tab completes a :shortcode: being typed, and a finished one turns into its emoji.
   const inputRef = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(inputRef, setInput);
   const logRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
@@ -96,6 +114,10 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         setMessages((current) => withMessage(current, message));
         // The visitor's own line is confirmed: drop its pending copy.
         if (isFromVisitor(message)) setPending((current) => current.filter((line) => line.text !== message.content));
+      },
+      onEdit: (message) => {
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withEdit(current, message));
       },
     });
     return stop;
@@ -242,7 +264,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     if (text.startsWith("/")) return runSlash(text);
 
     setBusy(true);
-    await say(text);
+    await say(emojify(text));
     setBusy(false);
   }
 
@@ -252,6 +274,9 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
       case "help":
         note("/login <id>   continue a conversation from another device");
         note("/id           show your login ID");
+        note("/edit <text>  change your last message");
+        note("/react <emoji>  react to Robin's last message: /react :fire:, /react love; /react off removes it");
+        note("Type :heart: or :+1: for emoji; Tab completes a name you've started, like :hea");
         note("/logout       leave the conversation on this device");
         note("/clear        clear the screen");
         note("/quit         back to the shell (or press Ctrl+C or Esc)");
@@ -280,6 +305,44 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         if (id) return note(`Your login ID is ${id}.`, { copy: id });
         return note("Couldn't fetch your login ID right now. Try /id again in a moment.", { tone: "error" });
       }
+      case "edit": {
+        const current = readThreadId();
+        const last = messages.findLast(isFromVisitor);
+        const newText = emojify(text.replace(/^\/\S+\s*/, "")).trim();
+        if (!current || !last) return note("You haven't sent anything to edit yet.");
+        if (!newText) return note("Usage: /edit <new text>. It replaces your last message.");
+        if (newText.length > MESSAGE_MAX) return note(`Please keep it under ${MESSAGE_MAX} characters.`, { tone: "error" });
+        setBusy(true);
+        try {
+          const edited = await editMessage(current, last.id, newText);
+          setMessages((existing) => withEdit(existing, edited));
+        } catch (error) {
+          reportError(error, "chat_edit");
+          note("Couldn't save that edit. Try again in a moment.", { tone: "error" });
+        }
+        setBusy(false);
+        return;
+      }
+      case "react": {
+        const current = readThreadId();
+        const last = messages.findLast((message) => !isFromVisitor(message));
+        const word = (args[0] ?? "").toLowerCase();
+        const emoji = word === "off" || word === "none" ? "" : (REACTION_WORDS[word] ?? findEmoji(args[0] ?? ""));
+        if (!current || !last) return note("Robin hasn't replied yet, so there's nothing to react to.");
+        if (emoji === null) {
+          return note("Usage: /react with an emoji or a name like :fire:, or like, love, haha, wow, sad, thanks. /react off removes it.");
+        }
+        setBusy(true);
+        try {
+          const updated = await setReaction(current, last.id, emoji);
+          setMessages((existing) => withEdit(existing, updated));
+        } catch (error) {
+          reportError(error, "chat_react");
+          note("Couldn't add that reaction. Try again in a moment.", { tone: "error" });
+        }
+        setBusy(false);
+        return;
+      }
       case "logout":
         saveThreadId("", "terminal");
         setMessages([]);
@@ -296,6 +359,7 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (shortcodes.onKeyDown(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       if (!busy) void submit();
@@ -320,7 +384,14 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
     ...messages.map((message) => ({
       key: `m-${message.id}`,
       time: message.timestamp,
-      node: <Said nick={isFromVisitor(message) ? "you" : "robin"} text={message.content} />,
+      node: (
+        <Said
+          nick={isFromVisitor(message) ? "you" : "robin"}
+          text={message.content}
+          edited={Boolean(message.edited_timestamp)}
+          reactions={message.reactions}
+        />
+      ),
     })),
     ...pending.map((line) => ({
       key: `p-${line.id}`,
@@ -365,12 +436,33 @@ export default function IrcChat({ start, email, onQuit }: IrcChatProps) {
         {busy && <span className="text-white/70">[sending…]</span>}
       </div>
 
+      {shortcodes.suggestions.length > 0 && (
+        <div role="listbox" aria-label="Emoji" className="flex shrink-0 flex-wrap gap-x-3 px-3 pt-1 text-white/60">
+          {shortcodes.suggestions.map((item, index) => (
+            <span
+              key={item.emoji}
+              role="option"
+              aria-selected={index === shortcodes.active}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => shortcodes.pick(item.emoji)}
+              className={`cursor-pointer ${index === shortcodes.active ? "bg-white/15 text-white" : ""}`}
+            >
+              {item.emoji} :{item.code}:
+            </span>
+          ))}
+          <span className="text-white/40">Tab to pick</span>
+        </div>
+      )}
+
       <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
         <span className="shrink-0 font-semibold text-[#8ae234]">{promptLabel}</span>
         <input
           ref={inputRef}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            shortcodes.onChange();
+          }}
           onKeyDown={onKeyDown}
           aria-label={signup ? `Your ${signup.step}` : "Message to Robin"}
           maxLength={signup ? 120 : MESSAGE_MAX + 50}
@@ -392,12 +484,18 @@ function checkMessage(text: string): string | null {
   return null;
 }
 
-function Said({ nick, text, pending }: { nick: "you" | "robin"; text: string; pending?: boolean }) {
+type SaidProps = { nick: "you" | "robin"; text: string; pending?: boolean; edited?: boolean; reactions?: Reaction[] };
+
+function Said({ nick, text, pending, edited, reactions }: SaidProps) {
   return (
     <span className={pending ? "opacity-50" : undefined}>
       <span className="text-white/40">&lt;</span>
       <span className={nick === "robin" ? "font-semibold text-[#8ae234]" : "font-semibold text-accent"}>{nick}</span>
       <span className="text-white/40">&gt;</span> {text}
+      {edited && <span className="text-white/40"> (edited)</span>}
+      {reactions && reactions.length > 0 && (
+        <span className="text-white/60"> [{reactions.map((reaction) => reaction.emoji).join(" ")}]</span>
+      )}
     </span>
   );
 }

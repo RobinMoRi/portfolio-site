@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import { reportError, track } from "@/lib/analytics";
 import {
+  editMessage,
   getLoginId,
   getMessages,
   loginToThread,
   sendMessage,
+  setReaction,
   startThread,
   type DiscordMessage,
 } from "@/lib/api/discord";
@@ -24,8 +27,13 @@ import {
   timeAgo,
   visitMeta,
   watchThread,
+  withEdit,
   withMessage,
 } from "@/lib/chatThread";
+import { emojify, QUICK_REACTIONS } from "@/lib/emoji";
+import { useShortcodes } from "@/lib/emoji/useShortcodes";
+
+import { EmojiPicker, EmojiSuggestions, PencilIcon } from "./Emoji";
 
 const LOAD_ERROR = "Couldn't load the conversation. Try again in a moment.";
 
@@ -86,6 +94,10 @@ export default function ChatPanel({ draft }: { draft: string }) {
         // His reply is here, so he's done typing.
         if (!isFromVisitor(message)) setTypingUntil(0);
       },
+      onEdit: (message) => {
+        if (readThreadId() !== threadId) return;
+        setMessages((current) => withEdit(current, message));
+      },
       onTyping: (seconds) => {
         setTypingUntil(Date.now() + seconds * 1000);
         setRobinActiveAt(Date.now());
@@ -116,6 +128,33 @@ export default function ChatPanel({ draft }: { draft: string }) {
       reportError(error, "chat_send");
       setPending((current) => current.map((line) => (line.key === key ? { ...line, status: "failed" } : line)));
       setError("Couldn't send that. Try again, or send an email instead.");
+    }
+  }
+
+  /** Saves an edit to one of the visitor's messages; false if it failed. */
+  async function edit(id: string, messageId: string, content: string) {
+    setError("");
+    try {
+      setMessages((current) => withEdit(current, { ...current.find((m) => m.id === messageId)!, content }));
+      const edited = await editMessage(id, messageId, content);
+      setMessages((current) => withEdit(current, edited));
+      return true;
+    } catch (error) {
+      reportError(error, "chat_edit");
+      setError("Couldn't save that edit. Try again in a moment.");
+      await refresh(id);
+      return false;
+    }
+  }
+
+  async function react(id: string, messageId: string, emoji: string) {
+    setError("");
+    try {
+      const updated = await setReaction(id, messageId, emoji);
+      setMessages((current) => withEdit(current, updated));
+    } catch (error) {
+      reportError(error, "chat_react");
+      setError("Couldn't add that reaction. Try again in a moment.");
     }
   }
 
@@ -169,6 +208,8 @@ export default function ChatPanel({ draft }: { draft: string }) {
           loginId={loginId}
           error={error}
           onSend={(message) => void send(threadId, message)}
+          onEdit={(messageId, content) => edit(threadId, messageId, content)}
+          onReact={(messageId, emoji) => void react(threadId, messageId, emoji)}
           onLeave={leave}
         />
       ) : (
@@ -211,6 +252,9 @@ type StartProps = {
 
 function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
   const [mode, setMode] = useState<"new" | "login">("new");
+  // The form's fields aren't controlled, so the hook edits the field itself.
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const shortcodes = useShortcodes(messageRef);
 
   return (
     <div>
@@ -232,7 +276,7 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
             onStart({
               name: String(form.get("name")).trim(),
               email: String(form.get("email")).trim(),
-              message: String(form.get("message")).trim(),
+              message: emojify(String(form.get("message"))).trim(),
             });
           }}
         >
@@ -242,8 +286,13 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
           <Field label="Email" hint="So Robin can reply if you leave the page.">
             <input name="email" type="email" required autoComplete="email" className={inputClass} />
           </Field>
-          <Field label="Message">
-            <textarea
+          <Field label="Message" hint="Type :heart: or :+1: for emoji.">
+            <span className="relative flex">
+              <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
+              <textarea
+              ref={messageRef}
+              onChange={shortcodes.onChange}
+              onKeyDown={(event) => void shortcodes.onKeyDown(event)}
               name="message"
               required
               minLength={MESSAGE_MIN}
@@ -252,6 +301,7 @@ function Start({ draft, loading, error, onStart, onLogin }: StartProps) {
               defaultValue={draft}
               className={`${inputClass} resize-none`}
             />
+            </span>
           </Field>
           <ErrorMessage error={error} />
           <SubmitButton loading={loading}>Send</SubmitButton>
@@ -300,11 +350,16 @@ type ConversationProps = {
   loginId: string;
   error: string;
   onSend: (message: string) => void;
+  onEdit: (messageId: string, content: string) => Promise<boolean>;
+  onReact: (messageId: string, emoji: string) => void;
   onLeave: () => void;
 };
 
-function Conversation({ messages, pending, typing, robinActiveAt, loginId, error, onSend, onLeave }: ConversationProps) {
+function Conversation(props: ConversationProps) {
+  const { messages, pending, typing, robinActiveAt, loginId, error, onSend, onEdit, onReact, onLeave } = props;
   const [message, setMessage] = useState("");
+  const messageRef = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(messageRef, setMessage);
   const [copied, setCopied] = useState(false);
   const list = useRef<HTMLDivElement>(null);
 
@@ -344,25 +399,16 @@ function Conversation({ messages, pending, typing, robinActiveAt, loginId, error
           </div>
         )}
 
-        <ol className="flex flex-1 flex-col gap-3" aria-label="Messages">
-          {messages.map((item) => {
-            const fromVisitor = isFromVisitor(item);
-            return (
-              <li key={item.id} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
-                <span
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                    fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
-                  }`}
-                >
-                  {item.content}
-                </span>
-                <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
-                  {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
-                  {item.id === lastVisitorId && <Receipt kind={receiptFor(item)} />}
-                </span>
-              </li>
-            );
-          })}
+        <ol className="@container flex flex-1 flex-col gap-3" aria-label="Messages">
+          {messages.map((item) => (
+            <ChatMessage
+              key={item.id}
+              item={item}
+              receipt={item.id === lastVisitorId ? receiptFor(item) : undefined}
+              onEdit={onEdit}
+              onReact={onReact}
+            />
+          ))}
           {pending.map((line) => (
             <li key={`pending-${line.key}`} className="flex flex-col items-end">
               <span
@@ -393,21 +439,28 @@ function Conversation({ messages, pending, typing, robinActiveAt, loginId, error
       <div className="flex flex-col gap-2 border-t border-line px-5 py-3">
         <ErrorMessage error={error} />
         <form
-          className="flex gap-2"
+          className="relative flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!message.trim()) return;
-            onSend(message.trim());
+            const text = emojify(message).trim();
+            if (!text) return;
+            onSend(text);
             setMessage("");
           }}
         >
+          <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
           <label className="sr-only" htmlFor="chat-message">
             Message
           </label>
           <input
             id="chat-message"
+            ref={messageRef}
             value={message}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              shortcodes.onChange();
+            }}
+            onKeyDown={(event) => void shortcodes.onKeyDown(event)}
             maxLength={MESSAGE_MAX}
             placeholder="Write a message"
             className={`${inputClass} flex-1`}
@@ -435,6 +488,295 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint && <span className="text-xs text-faint">{hint}</span>}
     </label>
+  );
+}
+
+type ChatMessageProps = {
+  item: DiscordMessage;
+  /** Shown on the visitor's newest message only. */
+  receipt?: ReceiptKind;
+  onEdit: (messageId: string, content: string) => Promise<boolean>;
+  onReact: (messageId: string, emoji: string) => void;
+};
+
+/** The picker's size, in pixels, for placing it: 19rem wide, about this tall. */
+const PICKER_WIDTH = 304;
+const PICKER_HEIGHT = 310;
+
+/** How long a finger has to stay on a message to open its menu. */
+const LONG_PRESS_MS = 450;
+
+/**
+ * One message with its reactions. Hovering it, or a long press on a phone,
+ * shows a menu: a few reactions, "…" for every emoji, and on the visitor's
+ * own messages a pencil to edit. The visitor gets one reaction per message.
+ */
+function ChatMessage({ item, receipt, onEdit, onReact }: ChatMessageProps) {
+  const fromVisitor = isFromVisitor(item);
+  const [editing, setEditing] = useState(false);
+  // Opened by a long press; on hover the menu shows by CSS alone.
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Where the picker floats, in viewport pixels, while it's open.
+  const [pickerAt, setPickerAt] = useState<{ top: number; left: number } | null>(null);
+  const pickerOpen = pickerAt !== null;
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const wrapper = useRef<HTMLLIElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null);
+  const reactions = item.reactions ?? [];
+  const mine = reactions.find((reaction) => reaction.visitor)?.emoji ?? "";
+
+  // A click or tap anywhere but the menu and the picker closes them, and so
+  // does Esc, wherever the focus is.
+  useEffect(() => {
+    if (!menuOpen && !pickerOpen) return;
+    function close() {
+      setMenuOpen(false);
+      setPickerAt(null);
+      // The menu also shows while one of its buttons has focus.
+      if (wrapper.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (toolbar.current?.contains(target) || picker.current?.contains(target)) return;
+      close();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
+    }
+    // The picker floats in place, so it closes when the chat scrolls under it.
+    function onScroll(event: Event) {
+      if (!picker.current?.contains(event.target as Node)) close();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [menuOpen, pickerOpen]);
+
+  function startPress(event: React.PointerEvent) {
+    if (event.pointerType !== "touch" || editing) return;
+    const timer = window.setTimeout(() => {
+      if (press.current) press.current.opened = true;
+      setMenuOpen(true);
+      navigator.vibrate?.(10);
+    }, LONG_PRESS_MS);
+    press.current = { timer, x: event.clientX, y: event.clientY, opened: false };
+  }
+
+  function movePress(event: React.PointerEvent) {
+    // Scrolling isn't a long press.
+    if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) endPress();
+  }
+
+  function endPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  }
+
+  /** Opens the picker as a popover by the "…" button: below it if it fits, else above. */
+  function togglePicker() {
+    setMenuOpen(false);
+    const anchor = moreButton.current?.getBoundingClientRect();
+    if (pickerOpen || !anchor) return setPickerAt(null);
+    const width = Math.min(PICKER_WIDTH, window.innerWidth - 16);
+    // Inside the chat's width when it fits there, else inside the screen.
+    const chat = wrapper.current?.closest("ol")?.getBoundingClientRect();
+    const [min, max] =
+      chat && chat.width >= width ? [chat.left, chat.right - width] : [8, window.innerWidth - width - 8];
+    const left = Math.min(Math.max(fromVisitor ? anchor.right - width : anchor.left, min), max);
+    const below = anchor.bottom + 6;
+    const top = below + PICKER_HEIGHT <= window.innerHeight - 8 ? below : Math.max(8, anchor.top - 6 - PICKER_HEIGHT);
+    setPickerAt({ top, left });
+  }
+
+  // Picking the current reaction again takes it away.
+  function choose(emoji: string) {
+    setMenuOpen(false);
+    setPickerAt(null);
+    // The menu also shows while one of its buttons has focus; let it go.
+    if (wrapper.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    onReact(item.id, emoji === mine ? "" : emoji);
+  }
+
+  async function save(content: string) {
+    const text = emojify(content).trim();
+    setEditing(false);
+    if (!text || text === item.content) return;
+    // On failure the message goes back to its old text and the error shows below.
+    await onEdit(item.id, text);
+  }
+
+  const showMenu = menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none";
+
+  return (
+    <li ref={wrapper} className={`flex flex-col ${fromVisitor ? "items-end" : "items-start"}`}>
+      {editing ? (
+        <EditForm initial={item.content} onSave={(text) => void save(text)} onCancel={() => setEditing(false)} />
+      ) : (
+        <div
+          className="group relative max-w-[85%]"
+          onPointerDown={startPress}
+          onPointerMove={movePress}
+          onPointerUp={endPress}
+          onPointerCancel={endPress}
+          // A long press would otherwise open the browser's own menu.
+          onContextMenu={(event) => {
+            if (press.current?.opened || menuOpen) event.preventDefault();
+          }}
+        >
+          <span
+            className={`block rounded-2xl px-3.5 py-2 text-sm leading-relaxed [-webkit-touch-callout:none] pointer-coarse:select-none ${
+              fromVisitor ? "bg-accent text-white" : "bg-card text-fg"
+            }`}
+          >
+            {item.content}
+          </span>
+
+          <div
+            ref={toolbar}
+            role="toolbar"
+            aria-label="Message actions"
+            className={`absolute bottom-full z-10 -mb-1.5 flex items-center gap-0.5 rounded-full border border-line bg-card px-1 py-0.5 shadow-lg transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 ${
+              fromVisitor ? "right-0" : "left-0"
+            } ${showMenu}`}
+          >
+            {QUICK_REACTIONS.map((emoji, index) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => choose(emoji)}
+                aria-label={emoji === mine ? `Remove your ${emoji} reaction` : `React with ${emoji}`}
+                aria-pressed={emoji === mine}
+                // Narrow windows show the first three; the rest are behind "…".
+                className={`rounded-full px-1 text-base leading-6 hover:bg-white/10 ${emoji === mine ? "bg-white/15" : ""} ${
+                  index >= 3 ? "hidden @sm:inline-block" : ""
+                }`}
+              >
+                {emoji}
+              </button>
+            ))}
+            <button
+              ref={moreButton}
+              type="button"
+              onClick={togglePicker}
+              aria-label="More reactions"
+              aria-expanded={pickerOpen}
+              className="rounded-full px-1.5 text-base leading-6 text-muted hover:bg-white/10 hover:text-fg"
+            >
+              …
+            </button>
+            {fromVisitor && (
+              <>
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-line" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setPickerAt(null);
+                    setEditing(true);
+                  }}
+                  aria-label="Edit message"
+                  title="Edit"
+                  className="rounded-full p-1.5 text-muted hover:bg-white/10 hover:text-fg"
+                >
+                  <PencilIcon className="size-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* In the page's body, so it floats over the chat instead of pushing messages down. */}
+      {pickerAt &&
+        createPortal(
+          <div ref={picker} className="fixed z-[60]" style={{ top: pickerAt.top, left: pickerAt.left }}>
+            <EmojiPicker current={mine} onPick={choose} onClose={() => setPickerAt(null)} />
+          </div>,
+          document.body,
+        )}
+
+      {reactions.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-1 text-sm">
+          {reactions.map((reaction) => (
+            <button
+              key={reaction.emoji}
+              type="button"
+              // Your own reaction: tap to take it away. Robin's: tap to react with the same.
+              onClick={() => choose(reaction.emoji)}
+              aria-label={reaction.visitor ? `Remove your ${reaction.emoji} reaction` : `React with ${reaction.emoji} too`}
+              title={reaction.visitor ? (reaction.count > 1 ? "You and Robin" : "You") : "Robin"}
+              className={`rounded-full bg-card px-1.5 hover:bg-white/10 ${reaction.visitor ? "ring-1 ring-accent" : ""}`}
+            >
+              {reaction.emoji}
+              {reaction.count > 1 && <span className="ml-0.5 text-xs text-faint">{reaction.count}</span>}
+            </button>
+          ))}
+        </span>
+      )}
+
+      <span className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-faint">
+        {fromVisitor ? "You" : "Robin"} · {timeAgo(item.timestamp)}
+        {item.edited_timestamp && " · edited"}
+        {receipt && <Receipt kind={receipt} />}
+      </span>
+    </li>
+  );
+}
+
+function EditForm({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+  const field = useRef<HTMLInputElement>(null);
+  const shortcodes = useShortcodes(field, setText);
+
+  return (
+    <form
+      className="relative flex w-full max-w-[85%] flex-col items-end gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(text);
+      }}
+    >
+      {/* Unlike a sent bubble: a label, and a field with a dashed outline. */}
+      <span className="flex items-center gap-1 font-mono text-[11px] text-accent">
+        <PencilIcon className="size-3" />
+        Editing message
+      </span>
+      <EmojiSuggestions suggestions={shortcodes.suggestions} active={shortcodes.active} onPick={shortcodes.pick} />
+      <input
+        ref={field}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          shortcodes.onChange();
+        }}
+        onKeyDown={(event) => {
+          if (shortcodes.onKeyDown(event)) return;
+          if (event.key === "Escape") onCancel();
+        }}
+        maxLength={MESSAGE_MAX}
+        aria-label="Edit your message"
+        autoFocus
+        className="w-full rounded-2xl border border-dashed border-accent bg-accent/10 px-3.5 py-2 text-sm text-fg outline-none focus:border-solid focus:ring-2 focus:ring-accent/30"
+      />
+      <span className="flex items-center gap-3 font-mono text-[11px]">
+        <span className="hidden text-faint pointer-fine:inline">Esc to cancel · Enter to save</span>
+        <button type="button" onClick={onCancel} className="text-muted hover:text-fg">
+          Cancel
+        </button>
+        <button type="submit" className="rounded-full bg-accent px-2.5 py-0.5 font-sans text-xs font-medium text-white hover:bg-accent/85">
+          Save
+        </button>
+      </span>
+    </form>
   );
 }
 

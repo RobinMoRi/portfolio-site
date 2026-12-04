@@ -2,10 +2,13 @@
 Pushes new chat messages to the visitors who have that conversation open,
 with Server-Sent Events. gateway.py feeds it the messages from Discord.
 
-The browser gets four kinds of events:
+The browser gets six kinds of events:
 - status: {"live": true|false}, whether messages are being pushed right now.
   While false, the browser falls back to polling.
 - message: a new message, in the same shape as GET /thread/messages.
+- edit: a message was edited, with its new text and edited_timestamp.
+- reaction: someone added or removed a reaction; fetch the conversation again
+  for the new counts.
 - resync: the push connection to Discord was down for a while; fetch the
   conversation again, since messages may have been missed.
 - typing: Robin is typing a reply. Discord repeats it about every 8 seconds
@@ -65,6 +68,32 @@ def publish_message(message: dict[str, Any]) -> None:
         _put(queue, ("message", payload))
 
 
+def publish_edit(message: dict[str, Any]) -> None:
+    """Called by the gateway when a message in the server changes."""
+    queues = _subscribers.get(str(message.get("channel_id")))
+    if not queues:
+        return
+    # Discord also sends updates that aren't edits, such as a link preview
+    # being added; those have no edited_timestamp.
+    if not message.get("edited_timestamp"):
+        return
+    # Same rule as new messages: meta messages never reach the browser.
+    if message.get("embeds") or not message.get("content"):
+        return
+    payload = public_message(message)
+    for queue in queues:
+        _put(queue, ("edit", payload))
+
+
+def publish_reaction(event: dict[str, Any]) -> None:
+    """Called by the gateway when a reaction is added or removed."""
+    queues = _subscribers.get(str(event.get("channel_id")))
+    if not queues:
+        return
+    for queue in queues:
+        _put(queue, ("reaction", {"message_id": event.get("message_id")}))
+
+
 def publish_typing(event: dict[str, Any]) -> None:
     """Called by the gateway when someone starts typing in a channel."""
     queues = _subscribers.get(str(event.get("channel_id")))
@@ -82,6 +111,7 @@ def public_message(message: dict[str, Any]) -> dict[str, Any]:
         "id": message["id"],
         "content": message["content"],
         "timestamp": message["timestamp"],
+        "edited_timestamp": message.get("edited_timestamp"),
         "author": {"id": author.get("id"), "username": author.get("username"), "bot": bool(author.get("bot"))},
     }
 

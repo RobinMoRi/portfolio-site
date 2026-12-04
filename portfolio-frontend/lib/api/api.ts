@@ -13,6 +13,8 @@ export const paths = {
   repos: `${API_BASE}/github/repos`,
   threadInit: `${API_BASE}/discord/thread/init`,
   threadMessage: `${API_BASE}/discord/thread/message`,
+  threadEdit: `${API_BASE}/discord/thread/edit`,
+  threadReact: `${API_BASE}/discord/thread/react`,
   threadStream: (threadId: string) =>
     `${API_BASE}/discord/thread/stream?thread_id=${encodeURIComponent(threadId)}`,
   threadMessages: (threadId: string) =>
