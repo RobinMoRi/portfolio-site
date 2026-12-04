@@ -7,8 +7,15 @@
 # - host_metrics: the droplet's CPU, memory, swap, load and disk space, read
 #   from the host's /proc, /sys and filesystems mounted at /hostfs. (Network
 #   traffic comes per container from docker_stats.)
+# - otlp: metrics sent in by scripts on the droplet, such as the volume sizes
+#   from scripts/volume-metrics.sh. Docker publishes it only on 127.0.0.1.
 
 receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
   docker_stats:
     endpoint: tcp://docker-proxy:2375
     collection_interval: 60s
@@ -95,7 +102,7 @@ exporters:
 service:
   pipelines:
     metrics:
-      receivers: [docker_stats, host_metrics]
+      receivers: [docker_stats, host_metrics, otlp]
       processors: [memory_limiter, resource, batch]
       exporters: [otlp_http/posthog]
   telemetry:

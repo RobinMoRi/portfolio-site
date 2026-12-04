@@ -111,6 +111,10 @@ services:
       # The droplet's own filesystems and /proc, read-only, for CPU, memory,
       # load and disk space.
       - /:/hostfs:ro
+    # For scripts on the droplet, such as scripts/volume-metrics.sh. Bound
+    # to 127.0.0.1, so it can't be reached from the internet.
+    ports:
+      - "127.0.0.1:4318:4318"
     mem_limit: 128m
     depends_on:
       - docker-proxy
